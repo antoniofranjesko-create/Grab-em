@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grab ’Em by the Whisker</title>
+<meta name="description" content="Build a rat army, roll dice, steal cheese. 3 to 6 players.">
+<meta name="theme-color" content="#241f1b">
+<link rel="icon" href="/art/cheese.webp">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app"></div>
+<div id="fight" class="full" role="dialog" aria-label="Fight" hidden></div>
+<div id="show" class="full" role="dialog" aria-label="Mystery card" hidden></div>
+<div id="ask" class="sheet" role="dialog" aria-label="Your choice" hidden></div>
+<div id="detail" class="sheet" role="dialog" aria-label="Card" hidden></div>
+<div id="tut" class="full" role="dialog" aria-label="How to play" hidden></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/cards.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

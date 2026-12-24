@@ -1,0 +1,20 @@
+{
+  "name": "grab-em",
+  "version": "0.9.0",
+  "description": "Grab 'Em by the Whisker: online playtest build",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/rules.test.js && node test/games.test.js && node test/server.test.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}
