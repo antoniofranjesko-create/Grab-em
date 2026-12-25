@@ -1,5 +1,5 @@
 // One fight: dice, abilities and totals. No turn order, no choices. The table and the computer players share it.
-// ctx = { trees, mods, s: [attacker side, defender side] }; mods come from Mystery cards: { ties, giant, mute }
+// ctx = { trees, mods, s: [attacker side, defender side] }; mods come from Mystery cards: { plus, giant, mute }
 // side = { rats: [{ id, k, fresh, sit }], army, extra, cheese, least, call, right, guess }
 'use strict';
 const { rats: RAT } = require('./cards');
@@ -87,6 +87,7 @@ function totals(ctx) {
         case 'Diplomat': if (new Set(R.map(q => RAT[q.k].clan).filter(c => c !== 'No clan')).size > 1) add(r.k, 4); break;
       }
     }
+    if (!z && ctx.mods && ctx.mods.plus) add('Photo Finish', ctx.mods.plus);
     S.diceSum = S.dice.reduce((a, d) => a + d.v, 0);
     S.total = S.diceSum + P.reduce((a, p) => a + p.n, 0); S.mult = [];
     if (S.right && has(S, 'Gambler')) { S.total *= 2; S.mult.push('Gambler doubles it'); }
@@ -94,7 +95,7 @@ function totals(ctx) {
   const [A, D] = ctx.s; A.before = A.total;
   if (ctx.traps.includes('Snare')) { A.total = Math.floor(A.total / 2); A.mult.push('Snare halves it'); A.before = A.total; }
   if (D.guess != null && has(D, 'Mind Reader') && Math.abs(A.before - D.guess) <= 1) { A.total = Math.floor(A.total / 2); A.mult.push('Mind Reader guessed ' + D.guess + ': halved'); }
-  ctx.win = A.total > D.total || (A.total === D.total && !!(ctx.mods && ctx.mods.ties)); ctx.tied = A.total === D.total;
+  ctx.win = A.total > D.total;
 }
 // How much the attackers take if they won the roll.
 function steal(ctx, cfg, o) {

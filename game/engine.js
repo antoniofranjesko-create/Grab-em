@@ -210,7 +210,7 @@ function* playCard(g, p, c) {
     case 'Back from the Dead': { const D = g.discard.filter(isRat); if (!D.length) break; const r = yield [choose(p, 'grave', 'Which rat comes back?', D.map(face))]; const x = D.find(q => q.id === one(r, p)); g.discard.splice(g.discard.indexOf(x), 1); x.up = true; p.army.push(x); line(x.k + ' joins ' + p.name + '’s army.'); break; }
     case 'Siesta': p.siesta = true; line('Nobody can attack ' + p.name + ' until their next turn.'); break;
     case 'Open Season': g.t.credit++; line(p.name + ' may attack once more this turn, even after winning.'); break;
-    case 'Photo Finish': mods.ties = true; line(p.name + ' wins ties when attacking this turn.'); break;
+    case 'Photo Finish': mods.plus = cfg.photoFinish; line(p.name + ' adds ' + cfg.photoFinish + ' when attacking this turn.'); break;
     case 'Do-Over': mods.redo = true; line(p.name + ' may re-roll dice once this turn.'); break;
     case 'Growth Spurt': mods.giant = true; line(p.name + '’s attack dice are all D12s this turn.'); break;
     case 'Night Raid': mods.raid = true; line('Anyone ' + p.name + ' attacks this turn can send only one rat.'); break;
@@ -299,7 +299,7 @@ function* attack(g, p, q, ids) {
   Object.assign(rec, { attackTotal: A.total, defendTotal: B.total, won, dice: ctx.s.map(S => S.dice.map(d => 'D' + d.f + ':' + d.v)) });
   const res = f.result = { won, n: 0, why: [], lost: null }, L = won ? q : p, losers = won ? D.filter(c => !(sat && c.id === sat.id)) : team, LS = won ? B : A;
   if (won) {
-    const s = F.steal(ctx, cfg, { double, vault: !A.mute && up(q, 'Vault Keeper'), cheese: q.cheese }); q.cheese -= s.n; p.cheese += s.n; res.n = s.n; res.why = s.why; t.wins++; if (ctx.tied) note('Photo Finish: the tie goes to ' + p.name + '.');
+    const s = F.steal(ctx, cfg, { double, vault: !A.mute && up(q, 'Vault Keeper'), cheese: q.cheese }); q.cheese -= s.n; p.cheese += s.n; res.n = s.n; res.why = s.why; t.wins++;
     say(g, p.name + ' wins ' + A.total + ' to ' + B.total + ' and steals ' + cheeses(s.n) + (s.why.length ? ' (' + s.why.join(', ') + ')' : '') + '.', 'steal');
     if (F.has(A, 'Coffee Rat') && !t.coffee) { t.coffee = true; t.credit++; note('Coffee Rat: ' + p.name + ' may attack once more.'); }
   } else {

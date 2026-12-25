@@ -3,7 +3,7 @@
 const express = require('express'), http = require('http'), path = require('path'), crypto = require('crypto');
 const { Server } = require('socket.io');
 const E = require('./game/engine'), B = require('./game/bots'), cfg = E.cfg;
-const MOD = { ties: 'Photo Finish', redo: 'Do-Over', giant: 'Growth Spurt', raid: 'Night Raid', mute: 'Blackout', stakes: 'High Stakes' };
+const MOD = { plus: 'Photo Finish', redo: 'Do-Over', giant: 'Growth Spurt', raid: 'Night Raid', mute: 'Blackout', stakes: 'High Stakes' };
 const VERSION = require('./package.json').version;
 
 const app = express(), server = http.createServer(app), io = new Server(server, { maxHttpBufferSize: 20000 });

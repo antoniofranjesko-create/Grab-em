@@ -29,7 +29,7 @@ function attackPlan(g, p, mods) {
   }
   return plan;
 }
-const MODS = { 'Photo Finish': { ties: true }, 'Do-Over': { redo: true }, 'Growth Spurt': { giant: true }, 'Night Raid': { raid: true }, Blackout: { mute: true }, 'High Stakes': { stakes: true } };
+const MODS = { 'Photo Finish': { plus: cfg.photoFinish }, 'Do-Over': { redo: true }, 'Growth Spurt': { giant: true }, 'Night Raid': { raid: true }, Blackout: { mute: true }, 'High Stakes': { stakes: true } };
 // How much a Mystery card would help this player right now. Fight cards are weighed by trying out the attack with and without them.
 function cardScore(g, p, c, ready) {
   const me = p.cheese, lead = me === E.most(g), rivals = g.players.filter(q => q !== p), topUp = Math.max(0, ...rivals.flatMap(q => q.army.filter(x => x.up).map(x => val(x.k)))), low = p.army.length ? Math.min(...p.army.map(x => val(x.k))) : 0;

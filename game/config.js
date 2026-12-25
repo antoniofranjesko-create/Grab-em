@@ -10,6 +10,7 @@ module.exports = {
   pairSteals: 2, tripleSteals: 3,
   lossDice: 1,              // extra D6s for each rat you lose defending, until your next turn starts
   drawInsteadOfAttack: 1,
+  photoFinish: 2,           // what the Photo Finish card adds to your attack total
   botTries: 30,             // practice fights a computer player imagines for each possible attack
   // seconds
   setupSeconds: 120, turnSeconds: 60, turnFloor: 20, defendSeconds: 30, choiceSeconds: 30, rollSeconds: 12,

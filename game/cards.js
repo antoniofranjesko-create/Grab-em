@@ -72,7 +72,7 @@ const mystery = {
   "Back from the Dead": {"text":"Put any rat from the discard pile into your army, face up.","art":"back-from-the-dead"},
   "Siesta": {"text":"Nobody can attack you until your next turn.","art":"siesta"},
   "Open Season": {"text":"You may attack once more this turn, even after winning.","art":"open-season"},
-  "Photo Finish": {"text":"This turn, if you attack and the totals tie, you win.","art":"photo-finish"},
+  "Photo Finish": {"text":"This turn, add 2 to your total when you attack.","art":"photo-finish"},
   "Do-Over": {"text":"Once this turn, after both sides roll, you may re-roll any of your dice.","art":"do-over"},
   "Growth Spurt": {"text":"This turn, all your attack dice are D12s.","art":"growth-spurt"},
   "Night Raid": {"text":"This turn, players you attack can defend with only one rat.","art":"night-raid"},

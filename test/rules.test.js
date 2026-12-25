@@ -80,7 +80,7 @@ test('Big Burrow replaces a lost rat, Night Raid allows only one defender', () =
   ({ g, P, give } = table()); give(P[0], ['Slugger', 'Digger', 'Medic'], ['Night Raid']); act(g, { do: 'card', id: P[0].hand[0].id }); act(g, { do: 'attack', target: P[1].id, rats: P[0].army.slice(0, 2).map(c => c.id) }); eq(ask(g, P[1]).max, 1);
 });
 test('Photo Finish, Growth Spurt and Blackout', () => {
-  let c = ctx(['Slugger'], ['Bouncer']); eq((fix(c, [4], [3, 4]), c.win), false); c.mods = { ties: true }; eq((fix(c, [4], [3, 4]), c.win), true);
+  let c = ctx(['Slugger'], ['Bouncer']); eq((fix(c, [4], [3, 4]), c.win), false); c.mods = { plus: 2 }; eq(fix(c, [4], [3, 4]).join('-'), '9-7'); eq(fix(c, [4], [4, 5]).join('-'), '9-9'); eq(c.win, false);
   c = { trees: 0, mods: { giant: true }, s: [{ rats: [rat('Big Unit'), rat('Slugger')], army: 5 }, { rats: [rat('Slugger')], army: 5 }] }; c.traps = []; F.makeDice(c); eq(dice(c.s[0]), '12,12,12'); eq(dice(c.s[1]), '6');
   c = { trees: 0, s: [{ rats: [rat('Slugger'), rat('Diva')], army: 1, mute: true }, { rats: [rat('Snare', { fresh: true })], army: 1, mute: true }] }; c.traps = F.traps(c); F.makeDice(c); eq(c.traps.length, 0); eq(dice(c.s[0]), '8,12,12'); eq(fix(c, [1, 1, 1], [9]).join('-'), '3-9');
 });
