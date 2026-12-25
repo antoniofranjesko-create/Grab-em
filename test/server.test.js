@@ -18,7 +18,7 @@ function play(p, s) {
   if (a.type === 'place') return act(R.slice(0, a.n).map((c, i) => ({ id: c.id, up: i > 0 })));
   if (a.type === 'defend') return act(Math.random() < 0.8 ? a.able.slice(0, a.max) : []);
   if (a.type === 'roll' || a.type === 'yesno') return act(true); if (a.type === 'number') return act(a.lo + 3); if (a.type === 'choose') return act(a.opts.slice(0, Math.max(a.min, a.opts.length ? 1 : 0)).map(o => o.id));
-  const m = a.menu; if (m.rats) return act({ do: 'rat', id: R[0].id, up: !RAT[R[0].k].trap, replace: me.army[0] && me.army[0].id });
+  const m = a.menu; if (m.rats) return act({ do: 'rat', id: R[0].id, up: !RAT[R[0].k].trap });
   const c = s.hand.find(x => !RAT[x.k] && !m.blocked[x.id]); if (m.special && c) return act({ do: 'card', id: c.id });
   if (m.attack) { const F = me.army.filter(x => x.up && RAT[x.k].atk[0] && x.k !== 'Kingslayer'), T = s.players.filter(q => q.id !== s.you && !m.targets[q.id]); if (F.length && T.length) return act({ do: 'attack', target: T[Math.floor(Math.random() * T.length)].id, rats: [F[0].id] }); }
   act({ do: m.draw ? 'draw' : 'stop' });

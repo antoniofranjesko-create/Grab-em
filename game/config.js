@@ -4,14 +4,13 @@ module.exports = {
   minPlayers: 3, maxPlayers: 6,
   startCheese: 5, winCheese: 9,
   openingHand: 8, openingArmy: 3,
-  armyMax: 5, bigBurrowExtra: 2,
   attackers: 2,             // rats you may send (the General allows three)
   smallArmy: 3,             // with fewer rats than this, you play two
   refill: 2,                // rats played at once when your army is empty
   pairSteals: 2, tripleSteals: 3,
-  robbedDieOnAttack: true,  // false: the Robbed die only helps you defend
+  lossDice: 1,              // extra D6s for each rat you lose defending, until your next turn starts
   drawInsteadOfAttack: 1,
-  bankCheeseCards: 4,
+  botTries: 30,             // practice fights a computer player imagines for each possible attack
   // seconds
   setupSeconds: 120, turnSeconds: 60, turnFloor: 20, defendSeconds: 30, choiceSeconds: 30, rollSeconds: 12,
 };
