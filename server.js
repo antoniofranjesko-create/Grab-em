@@ -28,9 +28,9 @@ const humans = room => room.seats.filter(s => s.socket), seatOf = (room, id) => 
 function report(room) {
   const g = room.game, r = g.rec, fights = r.fights.filter(f => 'won' in f);
   return { game: 'Grab ’Em by the Whisker', version: VERSION, table: room.code, finished: g.phase === 'over', minutes: +(((g.ended || Date.now()) - g.started) / 60000).toFixed(1), turns: g.turns, winner: g.winner ? E.byId(g, g.winner).name : null, aheadHalfWay: r.half,
-    players: g.players.map(p => ({ name: p.name, bot: p.bot, cheese: p.cheese })), fights: { fought: fights.length, attackerWon: fights.filter(f => f.won).length, gaveUpACheese: r.fights.filter(f => f.result === 'gave up a cheese').length }, armiesEmptied: r.emptied, ratsPlayed: g.phase === 'over' ? r.played : undefined, mysteryCards: r.mystery, cheeseAfterEachTurn: { order: g.players.map(p => p.name), turns: r.cheese }, turnLog: g.phase === 'over' ? r.turns : r.turns.map(t => ({ ...t, played: t.played.map(x => (x.endsWith('(face down)') ? 'a rat (face down)' : x)) })), fightLog: r.fights };
+    players: g.players.map(p => ({ name: p.name, bot: p.bot, cheese: p.cheese })), fights: { fought: fights.length, attackerWon: fights.filter(f => f.won).length, gaveUpACheese: r.fights.filter(f => f.result === 'gave up a cheese').length }, armiesEmptied: r.emptied, ratsPlayed: g.phase === 'over' ? r.played : undefined, mysteryCards: r.mystery, cheeseAfterEachTurn: { order: g.players.map(p => p.name), turns: r.cheese }, turnLog: g.phase === 'over' ? r.turns : r.turns.map(t => ({ ...t, played: t.played.map(x => (x.endsWith('(face down)') ? 'a rat (face down)' : x)) })), fightLog: g.phase === 'over' ? r.fights : r.fights.slice(0, g.fight ? -1 : undefined).map(({ seen, ...f }) => (seen ? { ...f, send: seen[0], defend: seen[1] } : { ...f, send: f.send.length + ' rats' })) };      // until the end, rats that never fought stay secret
 }
-function summary(g) { const r = g.rec, f = r.fights.filter(x => 'won' in x), loss = {}; for (const x of f) if (x.lost) loss[x.lost] = 1; return { minutes: Math.max(1, Math.round((g.ended - g.started) / 60000)), turns: g.turns, half: r.half && r.half.player, fights: f.length, won: f.filter(x => x.won).length, gave: r.fights.length - f.length }; }
+function summary(g) { const r = g.rec, f = r.fights.filter(x => 'won' in x); return { minutes: Math.max(1, Math.round((g.ended - g.started) / 60000)), turns: g.turns, half: r.half && r.half.player, fights: f.length, won: f.filter(x => x.won).length, gave: r.fights.length - f.length }; }
 
 // ---------- what one player is allowed to see ----------
 function view(room, seat) {
@@ -48,8 +48,12 @@ function view(room, seat) {
     if (ask.type === 'turn') { const m = v.ask.menu = { ...ask.menu }; m.targets = {}; for (const q of g.players) if (q !== me) m.targets[q.id] = !q.cheese ? 'No cheese to steal' : q.siesta ? 'Having a siesta' : null; m.richest = E.most(g); }
   }
   if (f) {
-    const S = f.ctx && f.ctx.s, showDice = z => S && S[z].dice && ['calls', 'roll', 'change', 'result'].includes(f.stage) ? S[z].dice.map(d => ({ id: d.id, f: d.f, by: d.by, v: f.roll[z] ? d.v : null, was: d.was.map(w => w.why) })) : null;
-    v.fight = { n: f.n, att: f.att, def: f.def, stage: f.stage, team: f.team, guards: f.guards, notes: f.notes, roll: f.roll, result: f.result, sides: S ? [0, 1].map(z => ({ dice: showDice(z), parts: f.result && S[z].parts, sum: f.result && S[z].diceSum, total: f.result && S[z].total, mult: f.result && S[z].mult, face: f.result && S[z].matchFace, match: f.result && S[z].match })) : null };
+    // Only the two fighting rats are open to everyone. The rest of a line is known to its owner alone (and Lookout sees the attackers).
+    const S = f.X && f.X.s, own = z => (z ? f.def : f.att) === me.id || (!z && f.scout && f.def === me.id), front = z => (f.pair ? f.pair[z] : S[z].line[0]), known = (z, r) => own(z) || f.met[r.id];
+    const face = (z, r, i) => (known(z, r) ? { id: r.id, k: r.k, up: r.up } : { id: 'q' + z + i, up: false }), gone = (z, r) => f.gone[z].some(x => x.id === r.id);
+    const line = z => { const fr = front(z); return { front: fr ? { ...face(z, fr, 0), out: gone(z, fr) } : null, wait: S[z].line.filter(r => r !== fr).map((r, i) => face(z, r, i + 1)), gone: f.gone[z].filter(r => !fr || r.id !== fr.id).map((r, i) => ({ ...face(z, r, 'g' + i), how: r.how })), left: S[z].line.length }; };
+    const sum = !!f.shown, dice = z => (S[z].dice && ['calls', 'roll', 'change', 'duel', 'end'].includes(f.stage) ? S[z].dice.map(d => ({ id: d.id, f: d.f, why: d.why, v: f.roll[z] ? d.v : null, was: d.was.map(w => w.why) })) : null);
+    v.fight = { n: f.n, att: f.att, def: f.def, stage: f.stage, duel: f.duel, team: !S && own(0) ? f.team : null, count: f.count, notes: f.notes, roll: f.roll, shown: f.shown, result: f.result, sides: S ? [0, 1].map(z => ({ ...line(z), dice: dice(z), parts: sum && S[z].parts, sum: sum && S[z].sum, total: sum ? S[z].total : null, mult: sum && S[z].mult })) : null };
   }
   return v;
 }
@@ -69,7 +73,7 @@ function tick(room, force) {
   if (g.phase === 'over') { clear(room); room.step = g.step; room.deadline = room.total = null; return sendState(room); }
   if (g.step !== room.step || force) {
     clear(room); room.step = g.step; room.deadline = room.total = null; room.turnFrom = null;
-    if (g.pause) { const f = g.fight, slow = !f || [f.att, f.def].some(id => !E.byId(g, id).bot); later(room, g.pause * (slow ? 1 : 0.75), () => { E.resume(g); tick(room); }); }
+    if (g.pause) { const f = g.fight, slow = !f || [f.att, f.def].some(id => !E.byId(g, id).bot); later(room, g.pause * (slow ? 1 : 0.65), () => { E.resume(g); tick(room); }); }
     else {
       const people = g.asks.filter(a => !a.done && !E.byId(g, a.who).bot);
       if (people.length) {

@@ -8,9 +8,11 @@ function person(name, o = {}) {
   const p = { name, token: 'token-' + name, room: null, st: null, oops: [], asleep: !!o.asleep, last: 0 };
   p.connect = () => { p.s = io('http://localhost:' + PORT, { forceNew: true, transports: ['websocket'] }); p.s.on('room', r => { p.room = r; }); p.s.on('oops', m => p.oops.push(m)); p.s.on('rejoinFail', () => { p.fail = true; }); p.s.on('state', s => { p.st = s; look(p, s); play(p, s); }); }; p.connect(); return p;
 }
-let hiddenSeen = 0;
+let hiddenSeen = 0, waiting = 0;
 function look(p, s) {                     // nobody is ever sent a rival's hidden card
   for (const q of s.players) { assert.strictEqual(typeof q.hand, 'number'); if (q.id !== s.you && s.phase !== 'over') for (const c of q.army) if (!c.up) { hiddenSeen++; assert(!('k' in c), 'a face-down rat was shown'); } }
+  const f = s.fight; if (f && !f.sides && f.team) assert(f.att === s.you || s.players.find(q => q.id === s.you).army.some(c => c.up && c.k === 'Lookout'), 'the attackers were shown too early');
+  if (f && f.sides && f.stage !== 'over') f.sides.forEach((x, z) => { if ((z ? f.def : f.att) === s.you) return; for (const c of x.wait) { if (c.k) { const seen = f.att !== s.you && f.def === s.you && !z; assert(seen || !String(c.id).startsWith('q'), 'a waiting rat was shown'); } else { waiting++; assert(String(c.id).startsWith('q'), 'a waiting rat could be told by its number'); } } });
   if (s.fight && s.fight.sides) s.fight.sides.forEach((x, z) => { if (x.dice && !s.fight.roll[z]) assert(x.dice.every(d => d.v == null), 'dice shown too early'); });
 }
 function play(p, s) {
@@ -20,7 +22,7 @@ function play(p, s) {
   if (a.type === 'roll' || a.type === 'yesno') return act(true); if (a.type === 'number') return act(a.lo + 3); if (a.type === 'choose') return act(a.opts.slice(0, Math.max(a.min, a.opts.length ? 1 : 0)).map(o => o.id));
   const m = a.menu; if (m.rats) return act({ do: 'rat', id: R[0].id, up: !RAT[R[0].k].trap });
   const c = s.hand.find(x => !RAT[x.k] && !m.blocked[x.id]); if (m.special && c) return act({ do: 'card', id: c.id });
-  if (m.attack) { const F = me.army.filter(x => x.up && RAT[x.k].atk[0] && x.k !== 'Kingslayer'), T = s.players.filter(q => q.id !== s.you && !m.targets[q.id]); if (F.length && T.length) return act({ do: 'attack', target: T[Math.floor(Math.random() * T.length)].id, rats: [F[0].id] }); }
+  if (m.attack) { const F = me.army.filter(x => x.up && RAT[x.k].atk[0] && x.k !== 'Kingslayer'), T = s.players.filter(q => q.id !== s.you && !m.targets[q.id]); if (F.length && T.length) return act({ do: 'attack', target: T[Math.floor(Math.random() * T.length)].id, rats: F.slice(0, 1 + Math.floor(Math.random() * (T.some(q => q.army.some(c => c.up && c.k === 'Doorman')) ? 2 : 3))).map(c => c.id) }); }
   act({ do: m.draw ? 'draw' : 'stop' });
 }
 (async () => {
@@ -39,5 +41,5 @@ function play(p, s) {
   a.s.emit('again'); await until(() => a.room && !a.room.started, 'back to the lobby');
   // a sleeper runs out of time every time, and the game still ends
   const z = person('Zed', { asleep: true }); await until(() => z.s.connected, 'z'); z.s.emit('solo', { name: 'Zed', token: z.token }); await until(() => z.st && z.st.turns >= 5, 'game moves on without answers'); z.s.emit('leave'); await sleep(50);
-  assert(hiddenSeen > 0); assert.strictEqual(bad, '', bad); console.log('table checks passed'); srv.kill(); process.exit(0);
+  assert(hiddenSeen > 0 && waiting > 0); assert.strictEqual(bad, '', bad); console.log('table checks passed'); srv.kill(); process.exit(0);
 })().catch(e => { console.error(e, bad); srv.kill(); process.exit(1); });
