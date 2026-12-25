@@ -1,22 +1,22 @@
 // A fight: two lines of rats, one-against-one duels. Dice, abilities and totals, shared by the table and the computer players.
 // X = { mods, trace, s: [attackers, defenders] }
 // side = { line: [fighter...] (the first one is fighting, the others wait), sent, home: [names at home], extra, cheese, dice, total }
-// fighter = { id, k, up, pos, wins, curse, fresh }
+// fighter = { id, k, pos, wins, curse, met }
 'use strict';
 const { rats: RAT } = require('./cards');
 const rnd = n => 1 + Math.floor(Math.random() * n);
 const avg = d => d[0] * (d[1] + 1) / 2;
 
-function side(line, o) { return Object.assign({ home: [], extra: 0, cheese: 0 }, o, { line: line.map((r, i) => ({ id: r.id, k: r.k, up: r.up !== false, pos: i, wins: 0, curse: 0, fresh: false })), sent: line.length, lost: 0 }); }
+function side(line, o) { return Object.assign({ home: [], extra: 0, cheese: 0 }, o, { line: line.map((r, i) => ({ id: r.id, k: r.k, pos: i, wins: 0, curse: 0, met: false })), sent: line.length, lost: 0 }); }
 const begin = (a, d, mods, trace) => ({ mods: mods || {}, trace: !!trace, s: [a, d] });
-const waits = (S, k) => { for (let i = 1; i < S.line.length; i++) if (S.line[i].k === k && S.line[i].up) return true; return false; };
-const inLine = (S, k) => S.line.some(r => r.k === k && r.up);
+const waits = (S, k) => { for (let i = 1; i < S.line.length; i++) if (S.line[i].k === k) return true; return false; };
+const inLine = (S, k) => S.line.some(r => r.k === k);
 const first = (S, r) => S.sent > 1 && r.pos === 0, last = (S, r) => S.sent > 1 && r.pos === S.sent - 1, alone = S => S.sent === 1;
 
 // Tunneller goes first: the first defender walks home. Returns that rat.
 function tunnel(X) { const [A, D] = X.s; if (X.mods.mute || !A.line.length || A.line[0].k !== 'Tunneller' || D.line.length < 2) return null; return D.line.shift(); }
-// The two front rats face each other. Returns the trap that goes off, if any.
-function face(X) { const [A, D] = X.s, d = D.line[0]; X.trap = null; if (!d.up) { d.up = true; d.fresh = true; if (RAT[d.k].trap && !X.mods.mute && !inLine(A, 'Sapper')) X.trap = d.k; } else d.fresh = false; return X.trap; }
+// The two front rats face each other. A trap goes off when it steps up from behind another rat, for its first duel only. X.traps = [attackers' trap, defenders' trap]
+function face(X) { X.traps = [null, null]; for (let z = 0; z < 2; z++) { const r = X.s[z].line[0]; if (r.met) continue; r.met = true; if (RAT[r.k].trap && r.pos > 0 && !X.mods.mute && !inLine(X.s[1 - z], 'Sapper')) X.traps[z] = r.k; } return X.traps; }
 
 function dice(X) {
   const mute = X.mods.mute; let id = 0;
@@ -58,7 +58,7 @@ const FIGHT = {
   'Shoal Rat': S => 3 * behind(S, r => RAT[r.k].clan === 'Water'),
   Miser: (S, O, z) => (z ? S.cheese : 0),
   Nip: S => (waits(S, 'Tuck') ? 5 : 0), Tuck: S => (waits(S, 'Nip') ? 5 : 0),
-  Sapper: (S, O) => (O.line[0].fresh ? 4 : 0),
+  Sapper: (S, O) => (RAT[O.line[0].k].job === 'Trickster' ? 4 : 0),
   Swooper: (S, O) => (RAT[O.line[0].k].clan === 'Water' ? 4 : 0),
   Underdog: (S, O) => (O.line.length > S.line.length ? 5 : 0),
   'Stone Wall': (S, O, z, me) => (!z ? 0 : alone(S) ? 5 : first(S, me) ? 2 : 0),
@@ -70,7 +70,7 @@ const FIGHT = {
 // What a waiting rat gives the rat fighting in front of it, and what it takes off the enemy.
 const WAIT = { 'Canopy Crew': me => (RAT[me.k].clan === 'Tree' ? 4 : 0), 'Drill Sergeant': me => (RAT[me.k].job === 'Muscle' ? 4 : 0), Diplomat: me => (RAT[me.k].clan !== 'Tree' ? 3 : 0) };
 const SPOIL = { Sniper: 3, Drencher: 1 };
-function behind(S, f) { let n = 0; for (let i = 1; i < S.line.length; i++) if (S.line[i].up && f(S.line[i])) n++; return n; }
+function behind(S, f) { let n = 0; for (let i = 1; i < S.line.length; i++) if (f(S.line[i])) n++; return n; }
 function matching(L) { const c = {}; let m = 0; for (const d of L) m = Math.max(m, c[d.v] = (c[d.v] || 0) + 1); return m; }
 
 // After both sides have finished changing their own dice: enemy effects, bonuses and the result.
@@ -81,15 +81,15 @@ function total(X) {
     if (a.k === 'Drencher') for (const q of D.dice) if (q.v > 1) set(q, q.v - 1, 'Drencher');
     if (d.k === 'Drencher') for (const q of A.dice) if (q.v > 1) set(q, q.v - 1, 'Drencher');
     if (d.k === 'Bin Lid') for (const q of A.dice) if (q.v > 5) set(q, 5, 'Bin Lid');
-    if (X.trap === 'Undertow') { const q = top(A); if (q) set(q, 0, 'Undertow'); }
+    for (let z = 0; z < 2; z++) if (X.traps[z] === 'Undertow') { const q = top(X.s[1 - z]); if (q) set(q, 0, 'Undertow'); }
   }
   for (let z = 0; z < 2; z++) {
     const S = X.s[z], O = X.s[1 - z], me = S.line[0]; let sum = 0, b = 0; const P = S.parts = X.trace ? [] : null, add = (t, n) => { if (n) { b += n; if (P) P.push({ t, n }); } };
     for (const q of S.dice) sum += q.v;
     if (!mute) {
       const f = FIGHT[me.k]; if (f) add(me.k, f(S, O, z, me));
-      for (let i = 1; i < S.line.length; i++) { const w = S.line[i], g = w.up && WAIT[w.k]; if (g) add(w.k, g(me)); }
-      for (let i = 1; i < O.line.length; i++) { const w = O.line[i]; if (w.up && SPOIL[w.k]) add(w.k, -SPOIL[w.k]); }
+      for (let i = 1; i < S.line.length; i++) { const w = S.line[i], g = WAIT[w.k]; if (g) add(w.k, g(me)); }
+      for (let i = 1; i < O.line.length; i++) { const w = O.line[i]; if (SPOIL[w.k]) add(w.k, -SPOIL[w.k]); }
       if (me.pos === 0) { if (!z && S.home.includes('General')) add('General', 3); if (z && S.home.includes('Shield Captain')) add('Shield Captain', 3); }
       if (me.curse) add('Haunted', -me.curse);
     }
@@ -97,7 +97,7 @@ function total(X) {
     S.sum = sum; S.total = Math.max(0, sum + b); S.mult = [];
     if (S.right) { S.total *= 2; S.mult.push('Gambler doubles it'); }
   }
-  if (!mute && X.trap === 'Snare') { A.total = Math.floor(A.total / 2); A.mult.push('Snare halves it'); }
+  for (let z = 0; z < 2; z++) if (X.traps[z] === 'Snare') { const O = X.s[1 - z]; O.total = Math.floor(O.total / 2); O.mult.push('Snare halves it'); }
   if (!mute && D.guess != null && d.k === 'Mind Reader' && Math.abs(A.total - D.guess) <= 1) { A.total = Math.floor(A.total / 2); A.mult.push('Mind Reader guessed ' + D.guess + ': halved'); }
   X.win = A.total > D.total;
   return X.win;
@@ -106,7 +106,7 @@ function total(X) {
 function settle(X, blast) {
   const ev = [], mute = X.mods.mute, off = (z, how, why) => { const S = X.s[z], r = S.line.shift(); S.lost++; ev.push({ z, r, how, why }); return r; };
   if (blast) { off(0, 'dead', 'Landmine'); off(1, 'dead', 'Landmine'); return ev; }
-  const z = X.win ? 1 : 0, L = X.s[z], W = X.s[1 - z], lo = L.line[0], w = W.line[0]; w.wins++; w.fresh = lo.fresh = false;
+  const z = X.win ? 1 : 0, L = X.s[z], W = X.s[1 - z], lo = L.line[0], w = W.line[0]; w.wins++;
   const medic = !mute && !L.saved && lo.k !== 'Kamikaze' && waits(L, 'Medic');
   if (medic) { L.saved = true; L.line.push(L.line.shift()); ev.push({ z, r: lo, how: 'back', why: 'Medic' }); } else if (lo.k === 'Slippery' && !mute) off(z, 'hand', 'Slippery'); else off(z, 'dead', '');
   if (!mute && !medic) { if (lo.k === 'Miser' && z) X.rich = true; if (lo.k === 'Ghost') { w.curse += 4; ev[0].why = 'Ghost'; } if (lo.k === 'Martyr') { off(1 - z, 'dead', 'Martyr'); return ev; } }
@@ -125,7 +125,7 @@ function steal(X, cfg, o) {
 function sim(a, d, b, cfg) {
   const X = begin(side(a, b.s[0]), side(d, b.s[1]), b.mods), [A, D] = X.s; let paid = 0, duels = 0, fled = false, redo = X.mods.redo; tunnel(X);
   while (A.line.length && D.line.length) {
-    const trap = face(X); if (trap === 'Cheese Trap') paid++; if (trap === 'Landmine') { settle(X, true); continue; }
+    const T = face(X); if (T[1] === 'Cheese Trap') paid++; if (T[0] === 'Cheese Trap') paid--; if (T.includes('Landmine')) { settle(X, true); continue; }
     dice(X); duels++; const mute = X.mods.mute;
     for (let z = 0; z < 2; z++) { const S = X.s[z], k = S.line[0].k; if (k === 'Gambler' && S.dice.length) S.call = S.dice[0].f - 1; roll(X, z); if (!mute && k === 'Digger') reroll(X, z, bestReroll(own(S))); if (!mute && k === 'Acrobat') flip(X, z, bestFlip(own(S))); }
     if (redo) { redo = false; for (const q of A.dice) if (q.v < (q.f + 1) / 2) reroll(X, 0, q.id, 'Do-Over'); }

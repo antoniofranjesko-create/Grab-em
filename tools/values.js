@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), F = require('../game/fight'), cfg = require('../game/config'), C = require('../game/cards'), R = C.rats, N = Object.keys(R), M = +process.argv[2] || 5000;
 const A = N.filter(k => R[k].atk[0]), D = N.filter(k => R[k].def[0]), pick = L => L[Math.floor(Math.random() * L.length)];
 // a line of random rats with k in place i (0, 1, 2), or without it; both sides choose how many to send
-const line = L => L.map((k, i) => ({ id: k + i, k, up: true })), many = (L, n) => Array.from({ length: n }, () => pick(L)), size = m => 1 + Math.floor(Math.random() * m);
+const line = L => L.map((k, i) => ({ id: k + i, k })), many = (L, n) => Array.from({ length: n }, () => pick(L)), size = m => 1 + Math.floor(Math.random() * m);
 const base = (h0, h1) => ({ mods: {}, s: [{ home: h0 || [], extra: 0, cheese: 5 }, { home: h1 || [], extra: 0, cheese: 5 }], o: { cheese: 5 } });
 // worth of a fight to the attacker, in hundredths of a cheese: cheese taken, less rats lost, plus rats killed
 const worth = r => 100 * (r.take - 0.14 * r.lostA + 0.05 * r.lostD);

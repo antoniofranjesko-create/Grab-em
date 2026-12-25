@@ -14,6 +14,7 @@ module.exports = {
   maxSteal: 2,              // a successful attack steals 1 cheese for each attacker still standing, up to this many
   lossDice: 1,              // extra D6s for your first defender for each rat you lost defending, until your next turn starts
   drawInsteadOfAttack: 1,
+  undos: 5,                 // how many times a player may press Undo each turn
   photoFinish: 2,           // what the Photo Finish card adds to your attack total
   botTries: 30,             // practice fights a computer player imagines for each possible attack
   // seconds

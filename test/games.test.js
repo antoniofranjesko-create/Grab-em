@@ -14,7 +14,7 @@ for (const n of [3, 4, 5, 6]) {
   for (let i = 0; i < N; i++) {
     const g = E.newGame(Array.from({ length: n }, (_, k) => ({ id: 's' + k, name: 'P' + k, bot: true }))); let steps = 0;
     while (g.phase !== 'over') {
-      if (g.pause) E.resume(g); else { const a = g.asks.find(x => !x.done), p = E.byId(g, a.who), e = E.answer(g, p.id, B.answer(g, p, a), a.id); assert(!e, a.type + '/' + a.why + ': ' + e); }
+      if (g.pause) E.resume(g); else { const a = g.asks.find(x => !x.done && !x.optional), p = E.byId(g, a.who), e = E.answer(g, p.id, B.answer(g, p, a), a.id); assert(!e, a.type + '/' + a.why + ': ' + e); }
       const c = check(g); if (g.asks.length && g.asks[0].type === 'turn') assert(c === 60 + Object.keys(E.MYST).length, 'cards missing: ' + c); assert(++steps < 9000, 'game never ends');
     }
     s.turns += g.turns; s.early += g.turns < 2 * n; for (const p of g.players) { s.army += p.army.length; s.k++; } for (const f of g.rec.fights) { if (f.result) { s.gave++; continue; } if (!('won' in f)) continue; s.fights++; s.won += f.won; if (f.won) s.take[Math.min(5, f.stole)]++; }

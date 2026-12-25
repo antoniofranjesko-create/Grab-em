@@ -3,7 +3,7 @@
 const express = require('express'), http = require('http'), path = require('path'), crypto = require('crypto');
 const { Server } = require('socket.io');
 const E = require('./game/engine'), B = require('./game/bots'), cfg = E.cfg;
-const MOD = { plus: 'Photo Finish', redo: 'Do-Over', giant: 'Growth Spurt', raid: 'Night Raid', mute: 'Blackout', stakes: 'High Stakes' };
+const MOD = { light: 'Searchlight', plus: 'Photo Finish', redo: 'Do-Over', giant: 'Growth Spurt', raid: 'Night Raid', mute: 'Blackout', stakes: 'High Stakes' };
 const VERSION = require('./package.json').version;
 
 const app = express(), server = http.createServer(app), io = new Server(server, { maxHttpBufferSize: 20000 });
@@ -28,7 +28,7 @@ const humans = room => room.seats.filter(s => s.socket), seatOf = (room, id) => 
 function report(room) {
   const g = room.game, r = g.rec, fights = r.fights.filter(f => 'won' in f);
   return { game: 'Grab ’Em by the Whisker', version: VERSION, table: room.code, finished: g.phase === 'over', minutes: +(((g.ended || Date.now()) - g.started) / 60000).toFixed(1), turns: g.turns, winner: g.winner ? E.byId(g, g.winner).name : null, aheadHalfWay: r.half,
-    players: g.players.map(p => ({ name: p.name, bot: p.bot, cheese: p.cheese })), fights: { fought: fights.length, attackerWon: fights.filter(f => f.won).length, gaveUpACheese: r.fights.filter(f => f.result === 'gave up a cheese').length }, armiesEmptied: r.emptied, ratsPlayed: g.phase === 'over' ? r.played : undefined, mysteryCards: r.mystery, cheeseAfterEachTurn: { order: g.players.map(p => p.name), turns: r.cheese }, turnLog: g.phase === 'over' ? r.turns : r.turns.map(t => ({ ...t, played: t.played.map(x => (x.endsWith('(face down)') ? 'a rat (face down)' : x)) })), fightLog: g.phase === 'over' ? r.fights : r.fights.slice(0, g.fight ? -1 : undefined).map(({ seen, ...f }) => (seen ? { ...f, send: seen[0], defend: seen[1] } : { ...f, send: f.send.length + ' rats' })) };      // until the end, rats that never fought stay secret
+    players: g.players.map(p => ({ name: p.name, bot: p.bot, cheese: p.cheese })), fights: { fought: fights.length, attackerWon: fights.filter(f => f.won).length, gaveUpACheese: r.fights.filter(f => f.result === 'gave up a cheese').length }, armiesEmptied: r.emptied, ratsPlayed: g.phase === 'over' ? r.played : undefined, mysteryCards: r.mystery, cheeseAfterEachTurn: { order: g.players.map(p => p.name), turns: r.cheese }, turnLog: r.turns, fightLog: g.phase === 'over' ? r.fights : r.fights.slice(0, g.fight ? -1 : undefined).map(({ seen, ...f }) => (seen ? { ...f, send: seen[0], defend: seen[1] } : { ...f, send: f.send.length + ' rats' })) };      // until the end, rats that never fought stay secret
 }
 function summary(g) { const r = g.rec, f = r.fights.filter(x => 'won' in x); return { minutes: Math.max(1, Math.round((g.ended - g.started) / 60000)), turns: g.turns, half: r.half && r.half.player, fights: f.length, won: f.filter(x => x.won).length, gave: r.fights.length - f.length }; }
 
@@ -37,9 +37,9 @@ function view(room, seat) {
   const g = room.game, me = E.byId(g, seat.id), ask = E.askFor(g, me.id), f = g.fight, over = g.phase === 'over';
   const v = {
     version: VERSION, code: room.code, you: me.id, phase: g.phase, step: g.step, turn: g.turn, turns: g.turns, deck: g.deck.length, discard: g.discard.map(c => c.k), mods: g.t && !['over', 'setup'].includes(g.phase) ? Object.keys(g.t.mods).filter(k => g.t.mods[k]).map(k => MOD[k]) : [], goal: cfg.winCheese,
-    players: g.players.map(p => { const s = seatOf(room, p.id); return { id: p.id, name: p.name, bot: p.bot, online: p.bot || !!(s && s.socket), cheese: p.cheese, hand: p.hand.length, siesta: p.siesta, grudge: p.grudge, army: p.army.map(c => (c.up || p === me || over ? { id: c.id, k: c.k, up: c.up } : { id: c.id, up: false })) }; }),
+    players: g.players.map(p => { const s = seatOf(room, p.id); return { id: p.id, name: p.name, bot: p.bot, online: p.bot || !!(s && s.socket), cheese: p.cheese, hand: p.hand.length, siesta: p.siesta, grudge: p.grudge, army: p.army.map(c => ({ id: c.id, k: c.k })) }; }),
     hand: me.hand.map(c => ({ id: c.id, k: c.k, isNew: !!c.isNew })), show: g.show, winner: g.winner,
-    left: room.deadline ? Math.max(0, room.deadline - Date.now()) : null, total: room.total || null, waiting: g.asks.filter(a => !a.done).map(a => a.who),
+    left: room.deadline ? Math.max(0, room.deadline - Date.now()) : null, total: room.total || null, waiting: g.asks.filter(a => !a.done && !a.optional).map(a => a.who), change: !ask && !over && !!E.changeable(g, me.id),
     feedAt: seat.fed || 0, feed: g.feed.slice(seat.fed || 0), summary: over ? summary(g) : null,
   };
   seat.fed = g.feed.length;
@@ -48,9 +48,9 @@ function view(room, seat) {
     if (ask.type === 'turn') { const m = v.ask.menu = { ...ask.menu }; m.targets = {}; for (const q of g.players) if (q !== me) m.targets[q.id] = !q.cheese ? 'No cheese to steal' : q.siesta ? 'Having a siesta' : null; m.richest = E.most(g); }
   }
   if (f) {
-    // Only the two fighting rats are open to everyone. The rest of a line is known to its owner alone (and Lookout sees the attackers).
-    const S = f.X && f.X.s, own = z => (z ? f.def : f.att) === me.id || (!z && f.scout && f.def === me.id), front = z => (f.pair ? f.pair[z] : S[z].line[0]), known = (z, r) => own(z) || f.met[r.id];
-    const face = (z, r, i) => (known(z, r) ? { id: r.id, k: r.k, up: r.up } : { id: 'q' + z + i, up: false }), gone = (z, r) => f.gone[z].some(x => x.id === r.id);
+    // Only the two fighting rats are open to everyone. The rest of a line is known to its owner alone (Lookout sees the attackers, Searchlight the defenders).
+    const S = f.X && f.X.s, own = z => (z ? f.def : f.att) === me.id || (!z && f.scout && f.def === me.id) || (z && f.lit && f.att === me.id), front = z => (f.pair ? f.pair[z] : S[z].line[0]), known = (z, r) => own(z) || f.met[r.id];
+    const face = (z, r, i) => (known(z, r) ? { id: r.id, k: r.k } : { id: 'q' + z + i }), gone = (z, r) => f.gone[z].some(x => x.id === r.id);
     const line = z => { const fr = front(z); return { front: fr ? { ...face(z, fr, 0), out: gone(z, fr) } : null, wait: S[z].line.filter(r => r !== fr).map((r, i) => face(z, r, i + 1)), gone: f.gone[z].filter(r => !fr || r.id !== fr.id).map((r, i) => ({ ...face(z, r, 'g' + i), how: r.how })), left: S[z].line.length }; };
     const sum = !!f.shown, dice = z => (S[z].dice && ['calls', 'roll', 'change', 'duel', 'end'].includes(f.stage) ? S[z].dice.map(d => ({ id: d.id, f: d.f, why: d.why, v: f.roll[z] ? d.v : null, was: d.was.map(w => w.why) })) : null);
     v.fight = { n: f.n, att: f.att, def: f.def, stage: f.stage, duel: f.duel, team: !S && own(0) ? f.team : null, count: f.count, notes: f.notes, roll: f.roll, shown: f.shown, result: f.result, sides: S ? [0, 1].map(z => ({ ...line(z), dice: dice(z), parts: sum && S[z].parts, sum: sum && S[z].sum, total: sum ? S[z].total : null, mult: sum && S[z].mult })) : null };
@@ -75,13 +75,13 @@ function tick(room, force) {
     clear(room); room.step = g.step; room.deadline = room.total = null; room.turnFrom = null;
     if (g.pause) { const f = g.fight, slow = !f || [f.att, f.def].some(id => !E.byId(g, id).bot); later(room, g.pause * (slow ? 1 : 0.65), () => { E.resume(g); tick(room); }); }
     else {
-      const people = g.asks.filter(a => !a.done && !E.byId(g, a.who).bot);
+      const people = g.asks.filter(a => !a.done && !a.optional && !E.byId(g, a.who).bot);
       if (people.length) {
         const away = people.every(a => !seatOf(room, a.who).socket); let secs = Math.max(...people.map(a => (a.type === 'turn' ? Math.max(cfg.turnFloor, g.t.left) : a.secs))); if (away) secs = Math.min(secs, OFFLINE_SECONDS);
         room.total = people[0].type === 'turn' ? cfg.turnSeconds * 1000 : secs * 1000; room.deadline = Date.now() + wait(secs * 1000); if (people[0].type === 'turn') room.turnFrom = Date.now();
         later(room, secs * 1000 + 400, () => { useClock(room); for (const a of people) if (!a.done) auto(g, a, true); tick(room); });
       }
-      g.asks.forEach((a, i) => { if (!a.done && E.byId(g, a.who).bot) later(room, ({ turn: 1300, roll: 700, defend: 1500, place: 900 }[a.type] || 1200) + Math.random() * 700 + i * 60, () => { auto(g, a); tick(room); }); });
+      g.asks.forEach((a, i) => { if (!a.done && !a.optional && E.byId(g, a.who).bot) later(room, ({ turn: 1300, roll: 700, defend: 2200, lineup: 1500, place: 900 }[a.type] || 1200) + Math.random() * 700 + i * 60, () => { auto(g, a); tick(room); }); });
     }
   }
   sendState(room);
@@ -129,6 +129,7 @@ io.on('connection', socket => {
     if (!room || !room.game) return; const g = room.game, a = E.askFor(g, seat.id); if (!a || (d.ask && d.ask !== a.id)) return sendState(room);
     const err = E.answer(g, seat.id, d.v, a.id); if (err) return fail(err); if (a.type === 'turn') useClock(room); tick(room);
   });
+  on('change', () => { if (room && room.game && E.reopen(room.game, seat.id)) tick(room); });
   function gone(leaving) {
     if (!room || !seat || seat.socket !== socket) { room = seat = null; return; }
     const r = room, s = seat; room = seat = null; s.socket = null;

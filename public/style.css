@@ -79,6 +79,7 @@ a{color:inherit}
 .hand{display:flex;gap:6px;overflow-x:auto;padding:6px 3px 8px;margin:-4px -3px 0;--t:76px;scrollbar-width:thin}.hand .tile{flex:0 0 var(--t)}
 .act{flex:none;background:var(--paper);color:var(--ink);padding:9px 12px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}.act p{font-weight:700;line-height:1.22}.act .btn{background:var(--ink);color:var(--paper)}.act .btn.go{background:var(--red);color:#fff}.act .btn.low{background:#d9ccb2;color:var(--ink)}
 .act .btn:focus-visible{outline-color:#fff}.act .btn.low:focus-visible{outline-color:var(--ink)}
+.act .btn.undo{background:#d9ccb2;color:var(--ink);flex:0 0 auto;padding-left:16px;padding-right:16px}.act .btn.undo:focus-visible{outline-color:var(--ink)}
 .act.wait{background:var(--row);color:var(--paper)}
 
 /* overlays */
@@ -95,7 +96,6 @@ a{color:inherit}
 .txt{min-height:42px;font-size:15px;line-height:1.28}.txt b{font-weight:700}
 .nums{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}.nums button{min-height:48px;background:#d9ccb2;font:900 22px/1 Lon;text-align:center}.nums button.on{background:var(--red);color:#fff}
 .guess{display:flex;align-items:center;gap:12px}.guess output{font:900 52px/1 Lon;min-width:64px;text-align:center}.guess button{width:54px;height:54px;background:#d9ccb2;font:900 30px/1 Lon;text-align:center}.guess input{flex:1;accent-color:var(--red);height:44px;min-width:0}
-.pick{display:flex;flex-direction:column;gap:4px;width:var(--t);flex:0 0 var(--t)}.pick .fl{min-height:40px;background:#d9ccb2;font:400 14px/1.05 Lon;text-align:center;padding:3px}.pick .fl.dn{background:var(--ink);color:var(--paper)}
 .plist{display:grid;gap:8px}.plist button{min-height:52px;padding:6px 14px;background:#d9ccb2;font:900 20px/1 Lon;display:flex;justify-content:space-between;align-items:center}.plist button.on{background:var(--red);color:#fff}
 
 /* fight */

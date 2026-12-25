@@ -6,7 +6,7 @@ let token = mem.get('ge_token'); if (!token) { token = Array.from(crypto.getRand
 const linkCode = (new URLSearchParams(location.search).get('table') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 const sock = io();
 let room = null, st = null, feed = [], ends = null, span = null, ui = {}, tut = null, joining = false;
-const fresh = () => ({ sel: [], faces: {}, mode: null, target: null, open: null, num: null, text: null, log: false, menu: ui.menu || false, ask: null });
+const fresh = () => ({ sel: [], mode: null, target: null, open: null, num: null, text: null, log: false, menu: ui.menu || false, ask: null });
 ui = fresh();
 
 // ---------- drawing ----------
@@ -27,7 +27,7 @@ function bigCard(k) {
 }
 function tile(c, act, o) {               // o: on (true, or its place in the line), no, tag, out
   o = o || {}; const attr = (act ? ' data-act="' + act + '" data-id="' + c.id + '"' + (c.k ? ' data-k="' + c.k + '"' : '') : ' disabled') + (o.on ? ' aria-pressed="true" data-n="' + (o.on === true ? '✓' : o.on) + '"' : ''), cls = (o.on ? ' on' : '') + (o.no ? ' no' : '') + (o.out ? ' out' : '');
-  if (!c.k) return '<button class="tile back' + cls + '"' + attr + ' aria-label="Face-down rat"><img src="/art/back.webp" alt=""></button>';
+  if (!c.k) return '<button class="tile back' + cls + '"' + attr + ' aria-label="Hidden rat"><img src="/art/back.webp" alt=""></button>';
   const r = RAT[c.k], tag = o.tag ? '<span class="tag">' + o.tag + '</span>' : '';
   if (!r) return '<button class="tile ' + 'mys' + cls + '"' + attr + ' aria-label="' + c.k + '"><img src="' + art(c.k) + '" alt="">' + tag + '<span class="nm">' + c.k + '</span></button>';
   return '<button class="tile' + (r.trap ? ' trap' : '') + cls + '"' + attr + ' aria-label="' + c.k + ', attack ' + nd(r.atk) + ', defence ' + nd(r.def) + '"><img src="' + art(c.k) + '" alt="">' + tag + '<span class="nm">' + c.k + '</span><span class="st"><span>' + claw + nd(r.atk) + '</span><span>' + nd(r.def) + shield + '</span></span></button>';
@@ -56,8 +56,9 @@ function lobby() {
 // ---------- the table ----------
 const P = id => st.players.find(p => p.id === id), me = () => P(st.you), nm = id => (id === st.you ? 'you' : P(id).name), Nm = id => (id === st.you ? 'You' : P(id).name);
 const myTurn = () => st.ask && st.ask.type === 'turn';
+const badTrap = L => L.length && RAT[(me().army.find(c => c.id === L[0]) || {}).k || 'Digger'].trap;        // a trap in first place does nothing
 const place = id => ui.sel.indexOf(id) + 1 || false;                  // 1 fights first
-function targetBlock(q) { const m = st.ask.menu, team = ui.sel.map(i => me().army.find(c => c.id === i)); if (m.targets[q.id]) return m.targets[q.id]; if (team.length > 2 && q.army.some(c => c.up && c.k === 'Doorman')) return 'Doorman: two rats at most'; if (team.some(c => c.k === 'Kingslayer') && q.cheese < m.richest) return 'Kingslayer needs the leader'; return null; }
+function targetBlock(q) { const m = st.ask.menu, team = ui.sel.map(i => me().army.find(c => c.id === i)); if (m.targets[q.id]) return m.targets[q.id]; if (team.length > 2 && q.army.some(c => c.k === 'Doorman')) return 'Doorman: two rats at most'; if (team.some(c => c.k === 'Kingslayer') && q.cheese < m.richest) return 'Kingslayer needs the leader'; return null; }
 
 function rivalRow(p) {
   const atk = ui.mode === 'attack' && myTurn(), block = atk && targetBlock(p), can = atk && !block && ui.sel.length;
@@ -66,15 +67,15 @@ function rivalRow(p) {
 const tags = p => (p.grudge ? '<span class="tagr">+' + (p.grudge > 1 ? p.grudge : '') + 'D6 defending</span>' : '') + (p.siesta ? '<span class="tagr z">Siesta</span>' : '');
 function table() {
   const m = me(), i = st.players.indexOf(m), rivals = st.players.map((_, k) => st.players[(i + k) % st.players.length]).slice(1), atk = ui.mode === 'attack' && myTurn(), last = feed.length ? feed[feed.length - 1].text : '';
-  const army = m.army.map(c => { const cant = atk && (!c.up || !RAT[c.k].atk[0]); return tile(c, cant ? null : atk ? 'sel' : 'read', { on: atk && place(c.id), no: cant, tag: c.up ? '' : 'Face down' }); }).join('');
+  const army = m.army.map(c => { const cant = atk && !RAT[c.k].atk[0]; return tile(c, cant ? null : atk ? 'sel' : 'read', { on: atk && place(c.id), no: cant }); }).join('');
   put('app', '<div class="table"><header class="topbar"><b>First to ' + st.goal + ' cheese</b>' + (st.mods.length ? '<span class="tagr z">' + st.mods.join(', ') + '</span>' : '') + '<span class="dim small">Deck ' + st.deck + '</span><button class="link" data-act="menu">Menu</button></header><div class="clock"><i></i></div><div class="mid" data-keep="mid"><div class="rivals r' + rivals.length + '">' + rivals.map(rivalRow).join('') + '</div></div>' +
     '<button class="news" data-act="log" aria-label="Open the game log"><span>' + last + '</span><u>Log</u></button><section class="me"><div class="mehead"><span class="n">' + m.name + '</span><span class="ch" aria-label="' + cheese(m.cheese) + '">' + wedge + m.cheese + '</span>' + tags(m) + (m.army.length > 5 ? '<span class="dim small" style="margin-left:auto">' + m.army.length + ' rats</span>' : '') + '</div><div class="meg"><div style="min-width:0"><div class="army' + (m.army.length > 5 ? ' lots' : '') + '" data-keep="army">' + (army || '<p class="dim">No rats in your army</p>') + '</div></div><div><div class="lbl"><span>Your hand</span><span>' + st.hand.length + ' cards</span></div><div class="hand" data-keep="hand">' + st.hand.map(c => tile(c, 'hand', { tag: c.isNew ? 'New' : '', no: atk })).join('') + '</div></div></div></section>' + actions() + '</div>');
 }
 function actions() {
-  if (!myTurn()) { const w = st.waiting.filter(x => x !== st.you).map(x => P(x).name); return '<div class="act wait"><p>' + (st.phase === 'setup' ? 'Waiting for ' + andList(w) + ' to choose rats.' : st.turn === st.you ? 'Your turn. One moment.' : P(st.turn).name + '’s turn.') + '</p></div>'; }
+  if (!myTurn()) { const w = st.waiting.filter(x => x !== st.you).map(x => P(x).name); return '<div class="act wait"><p>' + (st.phase === 'setup' ? 'Waiting for ' + andList(w) + ' to choose rats.' : st.turn === st.you ? 'Your turn. One moment.' : P(st.turn).name + '’s turn.') + '</p>' + (st.change ? '<div class="btns">' + btn('change', 'Change my rats', 'low') + '</div>' : '') + '</div>'; }
   const m = st.ask.menu, extra = m.special ? ' You can also play one Mystery card.' : '';
-  if (ui.mode === 'attack') return '<div class="act"><p>' + (!ui.sel.length ? 'Tap up to three of your rats, in the order they will fight.' : !ui.target ? (ui.sel.length === 1 ? 'Add more rats, or tap' : 'Number 1 fights first. Now tap') + ' a player to attack.' : 'Nobody sees who is coming, or how many.') + '</p><div class="btns">' + btn('cancel', 'Back', 'low') + btn('attack', ui.target ? 'Attack ' + P(ui.target).name : 'Attack', 'go', ui.sel.length && ui.target ? '' : 'disabled') + '</div></div>';
-  const go = '<div class="btns">' + btn('draw', 'Draw a card', 'low') + btn('mode', 'Attack', m.rats ? 'low' : 'go', m.attack ? '' : 'disabled') + '</div>';
+  if (ui.mode === 'attack') return '<div class="act"><p>' + (!ui.sel.length ? 'Tap up to three of your rats, in the order they will fight.' : !ui.target ? (ui.sel.length === 1 ? 'Add more rats, or tap' : 'Number 1 fights first. Now tap') + ' a player to attack.' : 'Nobody sees who is coming, or how many.') + (badTrap(ui.sel) ? ' A trap does nothing in first place.' : '') + '</p><div class="btns">' + btn('cancel', 'Back', 'low') + btn('attack', ui.target ? 'Attack ' + P(ui.target).name : 'Attack', 'go', ui.sel.length && ui.target ? '' : 'disabled') + '</div></div>';
+  const go = '<div class="btns">' + (m.undo ? btn('undo', 'Undo', 'undo', 'aria-label="Undo ' + m.undo + '"') : '') + btn('draw', 'Draw a card', 'low') + btn('mode', 'Attack', m.rats ? 'low' : 'go', m.attack ? '' : 'disabled') + '</div>';
   if (m.rats) return '<div class="act"><p>Your turn. Tap ' + (m.rats > 1 ? 'a rat in your hand to play it. You can play ' + m.rats + '.' : 'a rat in your hand to play it.') + extra + '</p>' + go + '</div>';
   if (!m.attacks) return '<div class="act"><p>' + (m.attack ? 'Attack, or draw a card and end your turn.' : 'You have nobody to attack or no rat that can. Draw a card to end your turn.') + extra + '</p>' + go + '</div>';
   return '<div class="act"><p>You may attack again, or stop.</p><div class="btns">' + btn('stop', 'Stop', 'low') + btn('mode', 'Attack again', 'go') + '</div></div>';
@@ -83,7 +84,7 @@ function actions() {
 // ---------- questions ----------
 function placeUI(a) {
   const R = st.hand.filter(c => RAT[c.k]), left = a.n - ui.sel.length;
-  return '<h2>' + a.title + '</h2><p>' + (a.why === 'setup' ? (a.n > 3 ? 'You play last, so you start with one rat more. ' : '') + 'You keep the other cards in your hand. “Played face up” abilities don’t work yet.' : a.why === 'burrow' ? 'It joins you at once. “Played face up” abilities don’t work here.' : 'Your army must never be empty. “Played face up” abilities don’t work here.') + ' Face-down rats hide, but can’t attack.</p><div class="opts" data-keep="o">' + R.map(c => { const on = ui.sel.includes(c.id), up = ui.faces[c.id]; return '<div class="pick">' + tile(c, 'sel', { on, no: !on && !left }) + (on ? '<button class="fl' + (up ? '' : ' dn') + '" data-act="face" data-id="' + c.id + '">' + (up ? 'Face up' : 'Face down') + '<br><u>change</u></button>' : '') + '</div>'; }).join('') + '</div><div class="txt">' + (ui.text ? words(ui.text) : 'Tap a rat to read it and choose it.') + '</div><div class="btns">' + btn('place', left ? 'Choose ' + left + ' more' : 'Ready', 'go', left ? 'disabled' : '') + '</div>';
+  return '<h2>' + a.title + '</h2><p>' + (a.why === 'setup' ? (a.n > 3 ? 'You play last, so you start with one rat more. ' : '') + 'You keep the other cards in your hand. “When played” abilities don’t work yet.' : (a.why === 'burrow' ? 'It joins you at once. ' : 'Your army must never be empty. ') + '“When played” abilities don’t work here.') + '</p><div class="opts" data-keep="o">' + R.map(c => { const on = ui.sel.includes(c.id); return tile(c, 'sel', { on, no: !on && !left }); }).join('') + '</div><div class="txt">' + (ui.text ? words(ui.text) : 'Tap a rat to read it and choose it.') + '</div><div class="btns">' + btn('place', left ? 'Choose ' + left + ' more' : 'Ready', 'go', left ? 'disabled' : '') + '</div>';
 }
 function askUI(a) {
   if (a.type === 'place') return placeUI(a);
@@ -98,7 +99,7 @@ function askUI(a) {
     const n = ui.sel.length, sel = id => ({ on: ui.sel.includes(id) }); let body;
     if (a.kind === 'player') body = '<div class="plist">' + a.opts.map(o => '<button data-act="sel" data-id="' + o.id + '" class="' + (ui.sel.includes(o.id) ? 'on' : '') + '"><span>' + Nm(o.id) + '</span><span>' + cheese(P(o.id).cheese) + '</span></button>').join('') + '</div>';
     else if (a.kind === 'die') body = '<div class="opts">' + a.opts.map(o => '<button data-act="sel" data-id="' + o.id + '" aria-pressed="' + ui.sel.includes(o.id) + '" style="' + (ui.sel.includes(o.id) ? 'outline:4px solid var(--red);outline-offset:2px' : '') + '">' + die(o.f, o.v) + '</button>').join('') + '</div>';
-    else body = (a.extra ? '<p class="small">On top of the deck: ' + a.extra.map(x => x.k).join(', ') + '.</p>' : '') + '<div class="opts' + (a.opts.length > 8 ? ' many' : '') + '" data-keep="o">' + a.opts.map(o => tile(o, 'sel', Object.assign(sel(o.id), { tag: o.of || (o.up === false ? 'Face down' : '') }))).join('') + '</div>' + (a.opts.length ? '<div class="txt">' + (ui.text ? words(ui.text) : 'Tap a card to read it and choose it.') + '</div>' : '');
+    else body = (a.extra && a.extra.length ? '<p class="small">' + a.extraName + ': ' + a.extra.map(x => x.k).join(', ') + '.</p>' : '') + '<div class="opts' + (a.opts.length > 8 ? ' many' : '') + '" data-keep="o">' + a.opts.map(o => tile(o, 'sel', Object.assign(sel(o.id), { tag: o.of || '' }))).join('') + '</div>' + (a.opts.length ? '<div class="txt">' + (ui.text ? words(ui.text) : 'Tap a card to read it and choose it.') + '</div>' : '');
     return head + body + '<div class="btns">' + (a.skip ? btn('skip', a.skip, a.opts.length ? 'low' : 'go') : '') + (a.opts.length ? btn('choose', 'Choose', 'go', n < Math.max(1, a.min) ? 'disabled' : '') : '') + '</div>';
   }
   return '';
@@ -114,7 +115,7 @@ function sideUI(f, z) {
   const id = z ? f.def : f.att, S = f.sides && f.sides[z], won = f.shown && (z ? !f.shown.win : f.shown.win), head = '<div class="sh"><b>' + Nm(id) + '</b><span>' + (z ? 'defending' : 'attacking') + '</span></div>', box = (a, b, c, d) => '<section class="side' + (won ? ' win' : '') + '">' + head + '<div class="front">' + a + '</div><div class="dz">' + b + '</div><div class="queue">' + c + '</div>' + d + '</section>';
   if (!S) {
     if (!z) return f.team ? box(tile(f.team[0], 'read'), '', f.team.slice(1).map(c => tile(c, 'read')).join(''), '') : box(tile({ id: 'x' }, null), '<span class="dim">Could be one rat, two or three.</span>', '', '');
-    return box('', '<span class="dim">' + (f.result ? (f.result.chose ? 'Gave up a cheese' : 'Nobody to defend') : 'Choosing in secret…') + '</span>', '', '');
+    return box('', '<span class="dim">' + (f.result ? (f.result.chose ? 'Gave up a cheese' : 'Nobody to defend') : f.stage === 'light' ? 'Lined up' : 'Choosing in secret…') + '</span>', '', '');
   }
   const rd = c => (c.k ? 'read' : null), dice = S.dice ? S.dice.map(d => dieBox(f.n + ':' + f.duel + ':' + z + ':' + d.id, d)).join('') : '';
   const tot = '<div class="tot">' + (S.total != null ? '<strong>' + S.total + '</strong><span>' + ['dice ' + S.sum].concat(S.parts.map(p => (p.n > 0 ? '+' : '−') + Math.abs(p.n) + ' ' + p.t)).concat(S.mult).join(', ') + '</span>' : '') + '</div>';
@@ -129,8 +130,11 @@ function fightUI() {
   } else if (f.shown) { const w = f.sides[f.shown.win ? 0 : 1].front, tie = f.shown.a === f.shown.b; mid = '<span class="big n">' + (w ? w.k : '') + ' wins' + (tie ? ': ties go to the defender' : '') + '</span>'; }
   else if (f.count && f.duel < 2 && f.stage === 'lines') mid = '<span class="big n">' + f.count[0] + ' against ' + f.count[1] + '</span>';
   if (a && a.type === 'defend') {
-    const n = ui.sel.length; foot = '<div class="fa"><h2>Defend, or give up a cheese?</h2><p class="small">' + (a.raid ? 'Night Raid: send one rat.' : a.max > 1 ? 'Send up to three rats, in the order they will fight.' : 'Send your rat.') + ' If you lose, they steal 1 or 2 cheese. Giving up costs 1, but no rats.</p><div class="opts" data-keep="o" style="--t:72px;gap:7px">' + me().army.map(c => tile(c, a.able.includes(c.id) ? 'sel' : null, { on: place(c.id), no: !a.able.includes(c.id), tag: c.up ? '' : 'Face down' })).join('') + '</div>' + (ui.text ? '<div class="txt">' + words(ui.text) + '</div>' : '') + '<div class="btns">' + btn('giveup', 'Give up 1 cheese', 'low') + btn('defend', n ? 'Defend with ' + n : 'Choose a rat', 'go', n ? '' : 'disabled') + '</div></div>';
-  } else if (a && a.type === 'roll') foot = '<div class="fa"><div class="btns">' + btn('roll', 'Roll your dice', 'go rollbtn') + '</div></div>';
+    const n = ui.sel.length; foot = '<div class="fa"><h2>Defend, or give up a cheese?</h2><p class="small">' + (a.raid ? 'Night Raid: send one rat.' : a.max > 1 ? 'Send up to three rats, in the order they will fight.' : 'Send your rat.') + (a.light ? ' Searchlight: they will see your line and can change theirs.' : '') + (badTrap(ui.sel) ? ' <b>A trap does nothing in first place.</b>' : ' If you lose, they steal 1 or 2 cheese. Giving up costs 1, but no rats.') + '</p><div class="opts" data-keep="o" style="--t:72px;gap:7px">' + me().army.map(c => tile(c, a.able.includes(c.id) ? 'sel' : null, { on: place(c.id), no: !a.able.includes(c.id) })).join('') + '</div>' + (ui.text ? '<div class="txt">' + words(ui.text) + '</div>' : '') + '<div class="btns">' + btn('giveup', 'Give up 1 cheese', 'low') + btn('defend', n ? 'Defend with ' + n : 'Choose a rat', 'go', n ? '' : 'disabled') + '</div></div>';
+  } else if (a && a.type === 'lineup') {
+    const n = ui.sel.length; foot = '<div class="fa"><h2>Searchlight: this is their line</h2><div class="opts" style="--t:62px;gap:7px">' + a.guard.map((c, i) => tile(c, 'read', { on: i + 1 })).join('') + '</div><p class="small">Keep your line or change it.' + (badTrap(ui.sel) ? ' <b>A trap does nothing in first place.</b>' : '') + '</p><div class="opts" data-keep="o" style="--t:72px;gap:7px">' + me().army.map(c => tile(c, a.able.includes(c.id) ? 'sel' : null, { on: place(c.id), no: !a.able.includes(c.id) })).join('') + '</div>' + (ui.text ? '<div class="txt">' + words(ui.text) + '</div>' : '') + '<div class="btns">' + btn('choose', n ? 'Attack with ' + n : 'Choose a rat', 'go', n ? '' : 'disabled') + '</div></div>';
+  } else if (a && a.type === 'takeback') foot = '<div class="fa"><p>Waiting for ' + P(f.def).name + ' to choose.</p><div class="btns">' + btn('yes', 'Undo the attack', 'low') + '</div></div>';
+  else if (a && a.type === 'roll') foot = '<div class="fa"><div class="btns">' + btn('roll', 'Roll your dice', 'go rollbtn') + '</div></div>';
   else if (a) foot = '<div class="fa">' + askUI(a) + '</div>';
   else { const w = st.waiting.map(x => P(x).name); foot = '<div class="fa wait"><p>' + (w.length ? 'Waiting for ' + andList(w) : '&nbsp;') + '</p></div>'; }
   return '<div class="inn"><div class="clock"><i></i></div><h2>' + (f.att === st.you ? 'You attack ' + P(f.def).name : P(f.att).name + ' attacks ' + nm(f.def)) + '</h2><div class="ring">' + sideUI(f, 0) + '<div class="notes" aria-live="polite">' + mid + notes.map(x => '<span>' + x + '</span>').join('') + '</div>' + sideUI(f, 1) + '</div></div>' + foot;
@@ -139,7 +143,7 @@ function showUI() {
   const s = st.show; let h = '<h2>' + (s.by === st.you ? 'You play' : P(s.by).name + ' plays') + '</h2>' + bigCard(s.k);
   if (s.dice) h += '<div style="display:flex;gap:8px">' + s.dice.map((d, i) => dieBox('s' + s.n + ':' + i, d)).join('') + '</div>';
   if (s.rows) h += '<div style="display:grid;gap:6px;width:min(420px,100%)">' + s.rows.map(w => '<div style="display:flex;align-items:center;gap:10px;background:var(--row);padding:5px 12px;min-height:56px;text-align:left"><b style="flex:1">' + Nm(w.id) + '<br><span class="dim small">' + w.k + '</span></b>' + w.dice.map((d, i) => dieBox('s' + s.n + w.id + w.roll + i, d)).join('') + '</div>').join('') + '</div>';
-  return h + s.lines.map(x => '<p class="ln">' + x + '</p>').join('');
+  return h + s.lines.map(x => '<p class="ln">' + x + '</p>').join('') + (st.change ? '<div class="btns" style="max-width:300px">' + btn('change', 'Change my choice', 'low') + '</div>' : '');
 }
 
 // ---------- card details, menu, log ----------
@@ -152,10 +156,9 @@ function detailUI() {
     const c = st.hand.find(x => x.id === o.id); if (!c) return null; const m = myTurn() && st.ask.menu;
     if (RAT[k]) {
       if (!m) why = 'You can play this on your turn.'; else if (!m.rats) why = m.attacks ? 'Play rats before you attack.' : 'You have played your rat for this turn.';
-      else b = '<div class="btns">' + btn('playdown', 'Play face down', RAT[k].trap ? 'go' : 'low') + btn('playup', 'Play face up', RAT[k].trap ? 'low' : 'go') + '</div>';
-      if (m && m.rats && RAT[k].trap) why = 'Traps only work if you play them face down.';
+      else b = '<div class="btns">' + btn('playrat', 'Play it', 'go') + '</div>';
     } else if (!m) why = 'You can play this on your turn.'; else if (!m.special) why = m.attacks ? 'Play Mystery cards before you attack.' : 'You can play one Mystery card a turn.'; else if (m.blocked[c.id]) why = m.blocked[c.id]; else b = '<div class="btns">' + btn('playcard', 'Play it now', 'go') + '</div>';
-  } else if (o.down) why = 'Face down: rivals can’t see it. It can defend but not attack.';
+  }
   return bigCard(k) + (why ? '<p class="why">' + why + '</p>' : '') + b + '<button class="link" data-act="close">Close</button>';
 }
 function endUI() {
@@ -171,7 +174,7 @@ const TUT = [
   { h: 'Your turn', v: () => '<ol class="steps"><li><b>Draw</b>This happens by itself. You always get a rat.</li><li><b>Play a rat</b>Two if your army has fewer than three. You can also play one Mystery card.</li><li><b>Attack</b>Or draw one more card instead.</li></ol>', t: '' },
   { h: 'Line them up', v: () => '<div class="three" style="--t:96px">' + num('Slugger', 1) + num('Digger', 2) + num('Sniper', 3) + '</div>', t: '<p>Send <b>one, two or three</b> rats, in the order you choose. The defender does the same. <b>Both choose in secret.</b></p><p>Some rats help from behind. While Sniper waits, every enemy gets −3. If it dies, that help is gone.</p>' },
   { h: 'Try a fight', v: tryFight, t: () => { const r = tut.r; return !r ? '<p>One against one. The higher total wins, and <b>ties go to the defender</b>. The loser dies. The winner stays for the next rat.</p>' : r.busy ? '<p>Rolling…</p>' : r.end ? '<p><b>' + (r.you.length ? 'You win! ' + (r.you.length > 1 ? 'Two rats still standing, so you steal 2 cheese.' : 'One rat still standing, so you steal 1 cheese. With two or more left you’d steal 2.') : 'The defender holds. You steal nothing.') + '</b></p>' : '<p><b>' + (r.win ? 'Your rat wins.' : 'Their rat wins.') + '</b> Next duel!</p><p>In the game you can <b>go home</b> after any duel. You steal nothing, but your rats are safe.</p>'; } },
-  { h: 'Good to know', v: () => '<div style="--t:112px;display:flex;gap:16px">' + tile({ id: 'x' }, null).replace('class="tile back"', 'class="tile back" style="height:142px"') + tile({ id: 'y', k: 'Landmine' }, null) + '</div>', t: '<p><b>Under attack?</b> Defend, or give up 1 cheese and keep all your rats.</p><p><b>Face down:</b> nobody can see the rat. It can defend but can’t attack. Black cards are traps, so hide them.</p><p><b>Lost rats defending?</b> Your next first defender gets an extra D6 for each, until your turn.</p><p><b>Army empty?</b> You put in three new rats straight away.</p>' },
+  { h: 'Good to know', v: () => '<div class="three" style="--t:96px">' + num('Digger', 1) + num('Landmine', 2) + '</div>', t: '<p><b>Under attack?</b> Defend, or give up 1 cheese and keep all your rats.</p><p><b>Traps</b> (black cards) only work from behind another rat. They go off when they step up.</p><p><b>Lost rats defending?</b> Your next first defender gets an extra D6 for each, until your turn.</p><p><b>Army empty?</b> You put in three new rats straight away.</p><p><b>Changed your mind?</b> Press Undo before anybody reacts.</p>' },
 ];
 const newTry = () => ({ n: 0, you: ['Slugger', 'Sniper'], foe: ['Big Unit', 'Pickpocket'], v: null });
 function tryFight() {
@@ -208,7 +211,7 @@ sock.on('room', r => { room = r; joining = false; mem.set('ge_room', r.code); if
 sock.on('state', s => {
   if (s.feedAt === 0) feed = []; feed = feed.concat(s.feed); if (feed.length > 400) feed = feed.slice(-400);
   const old = st; st = s; ends = s.left == null ? null : Date.now() + s.left; span = s.total;
-  const id = s.ask ? s.ask.id : null; if (id !== ui.ask) { const keep = { open: ui.open, log: ui.log, menu: ui.menu, pile: ui.pile }; ui = fresh(); ui.ask = id; Object.assign(ui, keep); if (s.ask && s.ask.type !== 'turn') { ui.open = null; ui.log = ui.menu = ui.pile = false; } if (ui.open && ui.open.where === 'hand' && !s.hand.some(c => c.id === ui.open.id)) ui.open = null; if (s.ask && navigator.vibrate && (!old || !old.ask)) try { navigator.vibrate(40); } catch (e) { /* not allowed */ } }
+  const id = s.ask ? s.ask.id : null; if (id !== ui.ask) { const keep = { open: ui.open, log: ui.log, menu: ui.menu, pile: ui.pile }; ui = fresh(); ui.ask = id; if (s.ask && Array.isArray(s.ask.prev)) ui.sel = s.ask.prev.slice(); Object.assign(ui, keep); if (s.ask && s.ask.type !== 'turn') { ui.open = null; ui.log = ui.menu = ui.pile = false; } if (ui.open && ui.open.where === 'hand' && !s.hand.some(c => c.id === ui.open.id)) ui.open = null; if (s.ask && navigator.vibrate && (!old || !old.ask)) try { navigator.vibrate(40); } catch (e) { /* not allowed */ } }
   if (s.phase === 'over') { ui.menu = ui.log = ui.pile = false; ui.open = null; } render();
 });
 sock.on('oops', m => { joining = false; toast(m); });
@@ -219,10 +222,10 @@ const send = v => sock.emit('act', { ask: st.ask && st.ask.id, v });
 function enter(ev, extra) { const n = $('name').value.trim(); if (!n) { toast('Type your name first.'); $('name').focus(); return; } mem.set('ge_name', n); if (joining) return; joining = true; setTimeout(() => { joining = false; }, 2500); sock.emit(ev, Object.assign({ name: n, token }, extra)); }
 
 function toggle(id, k) {
-  const a = st.ask, max = a.type === 'place' ? a.n : a.type === 'choose' ? a.max : a.type === 'defend' ? a.max : 3; if (k) ui.text = k;
+  const a = st.ask, max = a.type === 'place' ? a.n : a.type === 'choose' ? a.max : a.type === 'defend' || a.type === 'lineup' ? a.max : 3; if (k) ui.text = k;
   if (a.kind === 'die') id = +id;
   if (ui.sel.includes(id)) ui.sel = ui.sel.filter(x => x !== id);
-  else { if (ui.sel.length >= max) { if (max === 1) ui.sel = []; else return toast(a.type === 'place' || a.type === 'choose' ? 'That’s ' + max + ' already. Tap one to take it back.' : 'Three rats at most. Tap one to take it back.'); } ui.sel.push(id); if (a.type === 'place') ui.faces[id] = !RAT[k].trap; }
+  else { if (ui.sel.length >= max) { if (max === 1) ui.sel = []; else return toast(a.type === 'place' || a.type === 'choose' ? 'That’s ' + max + ' already. Tap one to take it back.' : 'Three rats at most. Tap one to take it back.'); } ui.sel.push(id); }
   if (a.type === 'turn' && ui.target && (!ui.sel.length || targetBlock(P(ui.target)))) ui.target = null;
 }
 const shut = () => { ui.open = null; ui.log = ui.menu = ui.pile = false;  };
@@ -231,17 +234,16 @@ const act = {
   addBot: () => sock.emit('addBot'), removeBot: d => sock.emit('removeBot', { id: d.id }), start: () => sock.emit('start'), again: () => sock.emit('again'), botify: d => sock.emit('botify', { id: d.id }),
   leave: () => { if (st && st.phase !== 'over' && !confirm('Leave the game? A computer player will take over.')) return; sock.emit('leave'); },
   share: async () => { const url = location.origin + '/?table=' + room.code; try { if (navigator.share) await navigator.share({ title: 'Grab ’Em by the Whisker', text: 'Come and steal my cheese. Table ' + room.code, url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } } catch (e) { if (e.name !== 'AbortError') prompt('Copy this link:', url); } },
-  read: d => { if (!d.k) return toast('Face down. Only its owner can look.'); const c = st && me().army.find(x => x.id === d.id); shut(); ui.open = { k: d.k, id: d.id, where: 'army', down: !!(c && !c.up) }; }, hand: d => { if (ui.mode) return; ui.open = { k: d.k, id: d.id, where: 'hand' }; }, close: shut, log: () => { shut(); ui.log = true; }, menu: () => { shut(); ui.menu = true; }, pile: () => { shut(); ui.pile = true; },
-  mode: () => { shut(); ui.mode = 'attack'; ui.sel = []; ui.target = null; const f = me().army.filter(c => c.up && RAT[c.k].atk[0]); if (f.length === 1) ui.sel = [f[0].id]; }, cancel: () => { ui.mode = null; ui.sel = []; ui.target = null; }, target: d => { ui.target = d.id; },
-  sel: d => toggle(d.id, d.k), face: d => { ui.faces[d.id] = !ui.faces[d.id]; },
+  read: d => { if (!d.k) return; shut(); ui.open = { k: d.k, id: d.id, where: 'army' }; }, hand: d => { if (ui.mode) return; ui.open = { k: d.k, id: d.id, where: 'hand' }; }, close: shut, log: () => { shut(); ui.log = true; }, menu: () => { shut(); ui.menu = true; }, pile: () => { shut(); ui.pile = true; },
+  mode: () => { shut(); ui.mode = 'attack'; ui.sel = []; ui.target = null; const f = me().army.filter(c => RAT[c.k].atk[0]); if (f.length === 1) ui.sel = [f[0].id]; }, cancel: () => { ui.mode = null; ui.sel = []; ui.target = null; }, target: d => { ui.target = d.id; },
+  sel: d => toggle(d.id, d.k), undo: () => send({ do: 'undo' }), change: () => sock.emit('change'),
   attack: () => send({ do: 'attack', target: ui.target, rats: ui.sel }), draw: () => send({ do: 'draw' }), stop: () => send({ do: 'stop' }),
-  playup: () => play(true), playdown: () => play(false), playcard: () => { send({ do: 'card', id: ui.open.id }); shut(); },
-  place: () => send(ui.sel.map(id => ({ id, up: ui.faces[id] }))), defend: () => send(ui.sel), giveup: () => send([]), roll: () => send(true), yes: () => send(true), no: () => send(false), choose: () => send(ui.sel), skip: () => send([]), number: () => send(ui.num),
+  playrat: () => { send({ do: 'rat', id: ui.open.id }); shut(); }, playcard: () => { send({ do: 'card', id: ui.open.id }); shut(); },
+  place: () => send(ui.sel), defend: () => send(ui.sel), giveup: () => send([]), roll: () => send(true), yes: () => send(true), no: () => send(false), choose: () => send(ui.sel), skip: () => send([]), number: () => send(ui.num),
   num: d => { ui.num = +d.id; }, less: () => { ui.num = Math.max(st.ask.lo, ui.num - 1); }, more: () => { ui.num = Math.min(st.ask.hi, ui.num + 1); },
   tut: () => { shut(); tut = { i: 0, n: 0 }; }, tutnext: () => { tut.i++; }, tutback: () => { tut.i--; }, tutend: () => { tut = null; mem.set('ge_tut', '1'); },
   tutroll: tutRoll,
 };
-function play(up) { send({ do: 'rat', id: ui.open.id, up }); shut(); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) { if (!b && ui.open && st && !e.target.closest('.sheet')) { shut(); render(); } return; } act[b.dataset.act](b.dataset); render(); const l = $('log'); if (l && b.dataset.act === 'log') l.scrollTop = l.scrollHeight; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && (ui.open || ui.log || ui.menu || ui.pile)) { shut(); render(); } if (e.key === 'Escape' && tut) { act.tutend(); render(); } if (e.target.matches && e.target.matches('.rival.can') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act.target(e.target.dataset); render(); } if (e.key === 'Enter' && e.target.id === 'code') { act.join({}); } });
 document.addEventListener('input', e => { if (e.target.id === 'name') mem.set('ge_name', e.target.value.trim() || null); if (e.target.id === 'gr') { ui.num = +e.target.value; $('gv').textContent = ui.num; const b = document.querySelector('[data-act="number"]'); if (b) b.textContent = 'Guess ' + ui.num; } });
