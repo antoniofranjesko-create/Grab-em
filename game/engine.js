@@ -80,6 +80,7 @@ function win(g) {                       // the first to 9 wins at once; the play
 }
 function half(g) { if (g.rec.half) return; const m = most(g); if (m >= (cfg.startCheese + cfg.winCheese) / 2) g.rec.half = { player: g.players.find(p => p.cheese === m).name, turn: g.turns }; }
 
+const COMBO = { 'Drill Sergeant': 'Three Muscle rats', 'Canopy Crew': 'Three Tree rats', Nip: 'Nip and Tuck', Tuck: 'Nip and Tuck' };
 const COUNT = ['no', 'one', 'two', 'three', 'four'];
 function* refill(g, who) {              // an empty army gets new rats at once
   const E = who.filter(p => !p.army.length); if (!E.length) return; g.t.seal = true;
@@ -223,7 +224,7 @@ function* playCard(g, p, c) {
     case 'Growth Spurt': mods.giant = true; line(p.name + '’s first attacker rolls D12s this turn.'); break;
     case 'Night Raid': mods.raid = true; line('Anyone ' + p.name + ' attacks this turn can defend with only one rat.'); break;
     case 'Blackout': mods.mute = true; line('No rat’s abilities work in ' + p.name + '’s attacks this turn.'); break;
-    case 'High Stakes': mods.stakes = true; line('Anyone ' + p.name + ' beats this turn discards two more rats. If ' + p.name + ' loses, ' + p.name + ' discards one.'); break;
+    case 'High Stakes': mods.stakes = true; line('If ' + p.name + ' beats a player this turn, ' + p.name + ' takes one of their rats. Losing costs ' + p.name + ' a rat.'); break;
     case 'Free-for-All': {
       g.t.seal = true;
       const L = all.filter(q => q.army.length), r = yield L.map(q => choose(q, 'ffa', 'Free-for-All: pick one rat to roll its attack dice', q.army.map(face)));
@@ -296,9 +297,9 @@ function* attack(g, p, q, ids) {
 
     // calls made before the dice are thrown
     const asks = [], later = [], mute = t.mods.mute; f.stage = 'calls';
-    for (const [w, S] of [[p, A], [q, B]]) if (!mute && S.line[0].k === 'Gambler' && S.dice.length) { asks.push(number(w, 'gambler', 'Gambler: call its number', 1, S.dice[0].f, 'If its D' + S.dice[0].f + ' lands within 1 of this, its total doubles.')); later.push(r => { S.call = r[w.id]; note('Gambler calls ' + S.call + '.'); }); }
+    for (const [w, S] of [[p, A], [q, B]]) if (!mute && S.line[0].k === 'Gambler' && S.dice.length) { asks.push(number(w, 'gambler', 'Gambler: call its number', 1, S.dice[0].f, 'If its D' + S.dice[0].f + ' lands within 1 of this, its total doubles. Exactly right, it triples.')); later.push(r => { S.call = r[w.id]; note('Gambler calls ' + S.call + '.'); }); }
     if (asks.length) { const r = yield asks; for (const fn of later) fn(r); }
-    if (!mute && b.k === 'Mind Reader') { const hi = A.dice.reduce((x, d) => x + d.f, 0) + 8; B.guess = (yield [number(q, 'mind', 'Mind Reader: guess the enemy’s total', 0, hi, 'If you are within 1, it is halved. Count bonuses too.')])[q.id]; note('Mind Reader guesses ' + B.guess + '.'); }
+    if (!mute && b.k === 'Mind Reader') { const hi = A.dice.reduce((x, d) => x + d.f, 0) + 8; B.guess = (yield [number(q, 'mind', 'Mind Reader: guess the enemy’s total', 0, hi, 'If you are within 2, it is halved. Count bonuses too.')])[q.id]; note('Mind Reader guesses ' + B.guess + '.'); }
 
     f.stage = 'roll'; const throwDice = (z, w) => ({ who: w.id, type: 'roll', side: z, secs: cfg.rollSeconds, check: () => true, now() { F.roll(X, z); f.roll[z] = true; } });
     yield [throwDice(0, p), throwDice(1, q)]; yield pause(900);
@@ -315,7 +316,8 @@ function* attack(g, p, q, ids) {
       let any = false; for (const [w, S, z] of L) { const id = r[w.id][0]; if (id) { fn(X, z, id); any = true; note(k + (k === 'Digger' ? ' re-rolls: now ' : ' turns it over: now ') + S.dice.find(d => d.id === id).v + '.'); } }
       if (any) yield pause(800);
     }
-    F.total(X); f.stage = 'duel'; f.shown = { win: X.win, a: A.total, b: B.total }; if (A.right || B.right) note('Gambler called it: the total doubles!');
+    F.total(X); f.stage = 'duel'; f.shown = { win: X.win, a: A.total, b: B.total }; if (A.right || B.right) note('Gambler ' + (Math.max(A.right, B.right) > 1 ? 'is exactly right: the total triples!' : 'called it: the total doubles!'));
+    for (const S of X.s) for (const c of S.parts) if (c.n === 7 && COMBO[c.t]) note('Combo! ' + COMBO[c.t] + ': +7.');
     f.past.push({ a: a.k, b: b.k, at: A.total, bt: B.total, win: X.win });
     say(g, (X.win ? p.name + '’s ' + a.k + ' beats ' + b.k : q.name + '’s ' + b.k + ' beats ' + a.k) + ', ' + Math.max(A.total, B.total) + ' to ' + Math.min(A.total, B.total) + '.', 'duel');
     yield pause(1500); out(F.settle(X)); yield pause(700);
@@ -332,9 +334,12 @@ function* attack(g, p, q, ids) {
     if (double) { const n = Math.min(2, p.cheese); p.cheese -= n; q.cheese += n; res.back = n; if (n) note('Double Down pays off: ' + q.name + ' takes ' + cheeses(n) + '.'); }
   }
   rec.seen = [team, D].map(L => L.map(c => (f.met[c.id] ? c.k : 'a rat'))); rec.won = won; rec.fled = fled; rec.stole = res.n; yield pause(2300); win(g);
-  if (t.mods.stakes) {
-    const L = won ? q : p, line = (won ? B : A).line;
-    for (let i = 0; i < (won ? 2 : 1); i++) { const H = L.army.filter(c => !line.some(r => r.id === c.id)); if (!H.length) break; const id = one(yield [choose(L, 'lose', 'High Stakes: discard a rat from home', H.map(face))], L), x = H.find(c => c.id === id); leave(g, L, x); toss(g, x); say(g, 'High Stakes: ' + L.name + ' also loses ' + x.k + '.'); }
+  if (t.mods.stakes) {                 // the winner takes a rat, or the attacker pays one
+    const H = (won ? q : p).army.filter(c => !(won ? B : A).line.some(r => r.id === c.id));
+    if (H.length) {
+      const id = one(yield [choose(p, won ? 'stakes' : 'lose', won ? 'High Stakes: take one of ' + q.name + '’s rats' : 'High Stakes: discard a rat from home', H.map(face))], p), x = H.find(c => c.id === id);
+      if (won) { q.army.splice(q.army.indexOf(x), 1); p.army.push(x); say(g, 'High Stakes: ' + x.k + ' joins ' + p.name + '’s army.'); } else { leave(g, p, x); toss(g, x); say(g, 'High Stakes: ' + p.name + ' also loses ' + x.k + '.'); }
+    }
   }
   g.fight = null;
   for (const w of burrow) if (w.army.length && ratsIn(w).length) { const r = yield [place(w, 1, 'burrow', 'Big Burrow: put a rat into your army')]; putDown(w, r[w.id]); say(g, 'Big Burrow: another rat joins ' + w.name + '’s army.'); }

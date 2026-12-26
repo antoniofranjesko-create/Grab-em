@@ -18,21 +18,27 @@ test('dice', () => {
 });
 test('extra dice for lost rats help the first defender only', () => { const X = fight(['Slugger'], ['Slugger', 'Digger'], { d: { extra: 2 } }); eq(dice(X, 1), '6,6,6'); put(X, [8], [1, 1, 1]); F.settle(X); F.face(X); F.dice(X); eq(dice(X, 1), '12'); });
 test('fighting', () => {
-  eq(duel(['Slugger'], ['Digger'], [4], [4]), '7-4'); eq(duel(['Slugger', 'Digger'], ['Digger'], [4], [4]), '9-4'); eq(duel(['Twin Fangs'], ['Digger'], [3, 3], [1]), '10-1'); eq(duel(['Pickpocket'], ['Bouncer'], [3], [2, 3]), '3-9'); eq(duel(['Digger'], ['Bouncer'], [3], [2, 3]), '3-5');
+  eq(duel(['Slugger'], ['Digger'], [4], [4]), '7-4'); eq(duel(['Slugger', 'Digger'], ['Digger'], [4], [4]), '9-4'); eq(duel(['Twin Fangs'], ['Digger'], [3, 3], [1]), '10-1'); eq(duel(['Pickpocket'], ['Bouncer'], [3], [2, 3]), '3-8'); eq(duel(['Digger'], ['Bouncer'], [3], [2, 3]), '3-8'); eq(duel(['Slugger'], ['Bouncer'], [3], [2, 3]), '6-5');
   eq(duel(['Shoal Rat', 'Slugger', 'Miser'], ['Digger'], [1], [1]), '7-1'); eq(duel(['Swooper'], ['Slugger'], [2], [1]), '6-1'); eq(duel(['Berserker'], ['Digger'], [4], [1]), '8-1'); eq(duel(['Loner'], ['Digger'], [5], [1]), '9-1'); eq(duel(['Loner', 'Digger'], ['Digger'], [5], [1]), '5-1');
-  eq(duel(['Underdog'], ['Digger', 'Digger'], [5], [1]), '10-1'); eq(duel(['Underdog'], ['Digger'], [5], [1]), '5-1'); eq(duel(['Digger'], ['Stone Wall'], [5], [1, 2]), '5-8'); eq(duel(['Digger'], ['Stone Wall', 'Digger'], [5], [1, 2]), '5-5'); eq(duel(['Digger'], ['Digger', 'Stone Wall'], [5], [1]), '5-1');
-  eq(duel(['Digger'], ['Miser'], [5], [1], { d: { cheese: 7 } }), '5-8'); eq(duel(['Nip', 'Tuck'], ['Digger'], [2], [1]), '7-1'); eq(duel(['Tuck', 'Digger'], ['Digger'], [2], [1]), '2-1'); eq(duel(['Blind Mouse', 'Blind Mouse', 'Blind Mouse'], ['Digger'], [2], [1]), '10-1');
-  eq(duel(['Big Unit'], ['Bin Lid'], [8, 4], [1, 1]), '9-2'); eq(duel(['Drencher'], ['Bouncer'], [5], [1, 6]), '5-6');
+  eq(duel(['Underdog'], ['Digger', 'Digger'], [5], [1]), '10-1'); eq(duel(['Underdog'], ['Digger'], [5], [1]), '5-1'); eq(duel(['Digger'], ['Stone Wall'], [5], [1, 2]), '5-8'); eq(duel(['Digger'], ['Stone Wall', 'Digger'], [5], [1, 2]), '5-5'); eq(duel(['Drencher'], ['Digger'], [5], [5]), '9-5'); eq(duel(['Drencher'], ['Bouncer'], [5], [1, 6]), '5-10'); eq(duel(['Firecracker'], ['Swooper'], [5], [5]), '9-5'); eq(duel(['Sapper'], ['Medic'], [5], [2, 2]), '9-4'); eq(duel(['Digger'], ['Sapper'], [5], [5]), '5-5'); eq(duel(['Digger'], ['Digger', 'Stone Wall'], [5], [1]), '5-1');
+  eq(duel(['Digger'], ['Miser'], [5], [1], { d: { cheese: 7 } }), '5-8'); eq(duel(['Nip', 'Tuck'], ['Digger'], [2], [1]), '9-1'); eq(duel(['Nip', 'Spy'], ['Digger'], [2], [1]), '5-1'); eq(duel(['Tuck', 'Digger'], ['Digger'], [2], [1]), '2-1'); eq(duel(['Blind Mouse', 'Blind Mouse', 'Blind Mouse'], ['Digger'], [2], [1]), '10-1');
+  eq(duel(['Big Unit'], ['Bin Lid'], [8, 4], [1, 1]), '9-2');
   const X = fight(['Berserker'], ['Digger', 'Digger']); eq(put(X, [4], [1]), '8-1'); eq(again(X, [4], [1]), '12-1');
-  const Y = fight(['Digger', 'Firecracker'], ['Digger']); eq(put(Y, [1], [5]), '1-5'); eq(again(Y, [2], [5]), '5-5'); const Z = fight(['Firecracker'], ['Digger']), t = +put(Z, [8], [1]).split('-')[0]; assert(t >= 9 && t <= 16);
+  const W = fight(['Digger'], ['Digger', 'Big Burrow']); put(W, [5], [1]); eq(again(W, [5], [1, 2]), '5-7'); eq(duel(['Digger'], ['Big Burrow'], [5], [1, 2]), '5-3');
+  const Z = fight(['Firecracker'], ['Digger']), t = +put(Z, [8], [1]).split('-')[0]; assert(t >= 9 && t <= 16);
 });
 test('waiting rats help until they step up', () => {
   eq(duel(['Digger', 'Sniper'], ['Digger'], [5], [5]), '5-2'); eq(duel(['Digger'], ['Digger', 'Sniper'], [5], [5]), '2-5'); eq(duel(['Digger', 'Drencher'], ['Digger'], [5], [5]), '5-4');
-  eq(duel(['Swooper', 'Canopy Crew'], ['Digger'], [2], [5]), '6-5'); eq(duel(['Digger', 'Canopy Crew'], ['Digger'], [2], [5]), '2-5'); eq(duel(['Big Unit', 'Drill Sergeant'], ['Digger'], [2, 1], [5]), '7-5'); eq(duel(['Digger', 'Diplomat'], ['Digger'], [2], [5]), '5-5'); eq(duel(['Swooper', 'Diplomat'], ['Digger'], [2], [5]), '2-5');
+  eq(duel(['Swooper', 'Canopy Crew'], ['Digger'], [2], [5]), '5-5'); eq(duel(['Digger', 'Canopy Crew'], ['Digger'], [2], [5]), '2-5'); eq(duel(['Big Unit', 'Drill Sergeant'], ['Digger'], [2, 1], [5]), '6-5'); eq(duel(['Digger', 'Diplomat'], ['Digger'], [2], [5]), '5-5'); eq(duel(['Swooper', 'Diplomat'], ['Digger'], [2], [5]), '2-5');
   const X = fight(['Digger', 'Sniper'], ['Digger']); eq(put(X, [1], [5]), '1-2'); eq(again(X, [3], [5]), '3-5');
   const Y = fight(['Digger', 'Loaded Dice'], ['Digger']); for (let i = 0; i < 100; i++) { F.roll(Y, 0); assert(Y.s[0].dice[0].v !== 1); }
 });
 test('helping from home', () => { eq(duel(['Digger', 'Digger'], ['Digger'], [2], [5], { a: { home: ['General'] } }), '5-5'); eq(duel(['Digger'], ['Digger'], [2], [5], { d: { home: ['Shield Captain'] } }), '2-8'); const X = fight(['Digger', 'Digger'], ['Digger'], { a: { home: ['General'] } }); eq(put(X, [1], [5]), '4-5'); eq(again(X, [1], [5]), '1-5'); });
+test('rare combos', () => {
+  eq(duel(['Big Unit', 'Slugger', 'Drill Sergeant'], ['Digger'], [2, 1], [5]), '10-5'); eq(duel(['Big Unit', 'Digger', 'Drill Sergeant'], ['Digger'], [2, 1], [5]), '6-5'); eq(duel(['Snare', 'Copycat', 'Canopy Crew'], ['Digger'], [2], [5]), '9-5');
+  const go = L => { const X = fight(['Kamikaze'], L, { d: { home: ['Shield Captain'] } }); put(X, [9, 9], [1, 1]); F.settle(X); X.s[0].line.push(Object.assign({}, fight(['Digger'], ['Digger']).s[0].line[0], { pos: 1 })); return again2(X); }, again2 = X => { F.face(X); F.dice(X); return put(X, [5], [2, 2]); };
+  eq(go(['Medic', 'Bin Lid']), '5-7'); eq(go(['Digger', 'Bin Lid']), '5-4');
+});
 test('changing dice', () => { const X = fight(['Acrobat'], ['Slugger']); X.s[0].dice[0].v = 1; F.flip(X, 0, X.s[0].dice[0].id); eq(X.s[0].dice[0].v, 8); });
 test('traps go off when they step up from behind another rat, for one duel, and not against Sapper', () => {
   const second = (a, d, z) => { const X = fight(a, d); put(X, z ? [8, 8] : [1], z ? [1] : [9, 9]); F.settle(X); F.face(X); return X; };
@@ -40,14 +46,14 @@ test('traps go off when they step up from behind another rat, for one duel, and 
   eq(duel(['Big Unit'], ['Undertow', 'Digger'], [8, 4], [5]), '12-5'); eq(duel(['Big Unit'], ['Snare'], [8, 5], [5]), '13-5');
   let X = second(['Big Unit'], ['Digger', 'Undertow'], 1); eq(X.traps.join(), ',Undertow'); eq(go2(X, [8, 4], [5]), '4-5');
   X = second(['Digger', 'Digger'], ['Digger', 'Snare'], 1); eq(go2(X, [8], [3]), '4-3'); X = second(['Big Unit', 'Digger'], ['Digger', 'Snare'], 1); eq(go2(X, [2, 2], [5]), '2-5'); eq(again(X, [8], [5]), '8-5');
-  X = second(['Big Unit', 'Sapper'], ['Digger', 'Snare'], 1); eq(X.traps.join(), ','); eq(duel(['Sapper'], ['Snare'], [3], [5]), '7-5'); eq(duel(['Sapper'], ['Bouncer'], [3], [5, 1]), '3-10');
-  X = second(['Digger', 'Undertow'], ['Bouncer'], 0); eq(X.traps.join(), 'Undertow,'); eq(go2(X, [5], [8, 2]), '5-2');     // attackers can hide a trap too
+  X = second(['Big Unit', 'Sapper'], ['Digger', 'Snare'], 1); eq(X.traps.join(), ','); 
+  X = second(['Digger', 'Undertow'], ['Bouncer'], 0); eq(X.traps.join(), 'Undertow,'); eq(go2(X, [5], [8, 2]), '5-5');     // attackers can hide a trap too
   X = second(['Big Unit'], ['Digger', 'Landmine'], 1); eq(X.traps[1], 'Landmine'); eq(F.settle(X, true).length, 2); eq(X.s[0].line.length + X.s[1].line.length, 0);
   X = fight(['Big Unit'], ['Digger', 'Snare'], { mods: { mute: true } }); put(X, [8, 8], [1]); F.settle(X); eq(F.face(X).join(), ',');
 });
 test('Gambler and Mind Reader', () => {
-  let X = fight(['Gambler'], ['Digger']); X.s[0].call = 5; X.s[0].dice[0].v = 6; X.s[0].right = true; eq(put(X, [6], [1]), '12-1'); let hit = 0; for (let i = 0; i < 300; i++) { X.s[0].call = 5; F.roll(X, 0); eq(X.s[0].right, Math.abs(X.s[0].dice[0].v - 5) <= 1); hit += X.s[0].right; } assert(hit > 60 && hit < 170);
-  X = fight(['Big Unit'], ['Mind Reader']); X.s[1].guess = 10; eq(put(X, [8, 3], [5]), '5-5'); X = fight(['Big Unit'], ['Mind Reader']); X.s[1].guess = 9; eq(put(X, [8, 3], [5]), '11-5');
+  let X = fight(['Gambler'], ['Digger']); X.s[0].call = 5; X.s[0].dice[0].v = 6; X.s[0].right = 1; eq(put(X, [6], [1]), '12-1'); X = fight(['Gambler'], ['Digger']); X.s[0].right = 2; eq(put(X, [6], [1]), '18-1'); let hit = 0; for (let i = 0; i < 300; i++) { X.s[0].call = 5; F.roll(X, 0); eq(X.s[0].right, [2, 1][Math.abs(X.s[0].dice[0].v - 5)] || 0); hit += X.s[0].right > 0; } assert(hit > 40 && hit < 120);
+  X = fight(['Big Unit'], ['Mind Reader']); X.s[1].guess = 10; eq(put(X, [8, 3], [5]), '5-5'); X = fight(['Big Unit'], ['Mind Reader']); X.s[1].guess = 8; eq(put(X, [8, 3], [5]), '11-5');
 });
 test('who leaves the line', () => {
   const how = (a, d, av, dv) => { const X = fight(a, d); put(X, av, dv); return F.settle(X).map(e => e.z + e.r.k + ':' + e.how).join(' '); };
@@ -58,7 +64,7 @@ test('who leaves the line', () => {
 test('Tunneller', () => { const X = fight(['Tunneller'], ['Bouncer', 'Digger']); eq(X.s[1].line.length, 1); eq(X.s[1].line[0].k, 'Digger'); eq(fight(['Tunneller'], ['Bouncer']).s[1].line.length, 1); eq(fight(['Digger', 'Tunneller'], ['Bouncer', 'Digger']).s[1].line.length, 2); });
 test('stealing: one for each attacker still standing, two at most', () => {
   const s = (a, o, more) => { const X = fight(a, ['Digger']); put(X, [9, 9], [1]); F.settle(X); Object.assign(X, more); return F.steal(X, cfg, Object.assign({ cheese: 5 }, o)).n; };
-  eq(s(['Digger']), 1); eq(s(['Digger', 'Digger']), 2); eq(s(['Digger', 'Digger', 'Digger']), 2); eq(s(['Digger', 'Pickpocket']), 3); eq(s(['Digger', 'Getaway Driver']), 3); eq(s(['Getaway Driver']), 1); eq(s(['Digger', 'Digger'], { vault: true }), 1); eq(s(['Digger', 'Digger'], { cheese: 1 }), 1); eq(s(['Digger'], { double: true }), 2);
+  eq(s(['Digger']), 1); eq(s(['Digger', 'Digger']), 2); eq(s(['Digger', 'Digger', 'Digger']), 2); eq(s(['Digger', 'Pickpocket']), 3); eq(s(['Digger', 'Getaway Driver']), 3); eq(s(['Getaway Driver']), 1); eq(s(['Pickpocket', 'Getaway Driver']), 5); eq(s(['Slippery', 'Getaway Driver']), 4); eq(s(['Loner']), 2); eq(s(['Loner', 'Digger']), 2); eq(s(['Digger', 'Digger'], { vault: true }), 1); eq(s(['Digger', 'Digger'], { cheese: 1 }), 1); eq(s(['Digger'], { double: true }), 2);
   const X = fight(['Digger'], ['Miser']); put(X, [8], [1]); F.settle(X); eq(F.steal(X, cfg, { cheese: 5 }).n, 2);
 });
 test('Blackout switches every ability off', () => { eq(duel(['Slugger', 'Sniper'], ['Stone Wall'], [4], [1, 2], { mods: { mute: true }, a: { home: ['General'] } }), '4-3'); });
@@ -97,7 +103,7 @@ test('nine cheese wins at once', () => { const { g, P } = table(); P[0].cheese =
 test('Night Raid, High Stakes and Big Burrow', () => {
   let { g, P, give } = table(); give(P[0], ['Slugger', 'Digger', 'Medic'], ['Night Raid']); act(g, { do: 'card', id: P[0].hand[0].id }); hit(g, P[0], P[1], 2); eq(ask(g, P[1]).max, 1); assert(E.answer(g, P[1].id, P[1].army.slice(0, 2).map(c => c.id)));
   let won = 0, lost = 0, dug = 0; for (let i = 0; i < 400 && !(won && lost && dug); i++) { ({ g, P, give } = table()); give(P[0], ['Big Unit', 'Slugger', 'Digger', 'Digger'], ['High Stakes']); give(P[1], ['Big Burrow', 'Digger', 'Digger', 'Digger', 'Digger'], ['Miser', 'Spy']); act(g, { do: 'card', id: P[0].hand[0].id }); hit(g, P[0], P[1], 2); reply(g, P[1], P[1].army.slice(0, 2).map(c => c.id)); const f = g.fight; finish(g, stay); const A = f.X.s[0].lost, D = f.X.s[1].lost;
-    if (f.result.won) { won++; eq(P[1].army.length, 5 - D - 2); if (ask(g, P[1]) && ask(g, P[1]).why === 'burrow') { dug++; reply(g, P[1], [P[1].hand[0].id]); eq(P[1].army.length, 5 - D - 1); } } else { lost++; eq(P[0].army.length, 4 - A - 1); } } assert(won && lost && dug);
+    if (f.result.won) { won++; eq(P[1].army.length, 5 - D - 1); eq(P[0].army.length, 4 - A + 1); if (ask(g, P[1]) && ask(g, P[1]).why === 'burrow') { dug++; reply(g, P[1], [P[1].hand[0].id]); eq(P[1].army.length, 5 - D); } } else { lost++; eq(P[0].army.length, 4 - A - 1); } } assert(won && lost && dug);
 });
 test('Cheese Trap pays before the duel; Coffee Rat goes again; Double Down pays two', () => {
   let { g, P, give } = table(); give(P[0], ['Kamikaze', 'Digger', 'Digger']); give(P[1], ['Tunneller', 'Cheese Trap', 'Digger']); let paid = 0; for (let i = 0; i < 60 && !paid; i++) { ({ g, P, give } = table()); give(P[0], ['Big Unit', 'Digger', 'Digger']); give(P[1], ['Tunneller', 'Cheese Trap', 'Digger']); hit(g, P[0], P[1], 3); reply(g, P[1], P[1].army.slice(0, 2).map(c => c.id)); const f = g.fight; finish(g, stay); if (f.duel > 1 && f.gone[1].some(x => x.k === 'Tunneller')) { paid++; assert(g.feed.some(x => x.text.includes(' gives ') && x.text.includes('1 cheese'))); } } assert(paid);

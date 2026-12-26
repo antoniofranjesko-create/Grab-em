@@ -9,7 +9,7 @@ const worst = L => L.reduce((a, b) => (val(b.k) < val(a.k) ? b : a)), best = L =
 function synergy(p, k) {
   let v = 0; const r = RAT[k];
   for (const c of p.army) { const q = RAT[c.k], pair = (a, f) => ((k === a ? f(q) : c.k === a && f(r)) ? 5 : 0);
-    if ((k === 'Nip' && c.k === 'Tuck') || (k === 'Tuck' && c.k === 'Nip')) v += 14; if (k === 'Blind Mouse' && c.k === 'Blind Mouse') v += 12;
+    if ((k === 'Nip' && c.k === 'Tuck') || (k === 'Tuck' && c.k === 'Nip')) v += 14; else v += (pair('Nip', x => x.job === 'Thief') + pair('Tuck', x => x.job === 'Thief')) / 2; if (k === 'Blind Mouse' && c.k === 'Blind Mouse') v += 12;
     v += pair('Drill Sergeant', x => x.job === 'Muscle') + pair('Shoal Rat', x => x.clan === 'Water') + pair('Getaway Driver', x => x.job === 'Thief') + pair('Canopy Crew', x => x.clan === 'Tree') + pair('Diplomat', x => x.clan !== 'Tree') / 2; }
   return v;
 }
@@ -17,7 +17,7 @@ function synergy(p, k) {
 function want(p, k) { const s = f => p.army.map(c => f(c.k)).sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0), A = s(av), D = s(dv), w = Math.max(-0.3, Math.min(0.3, (D - A) / 60)); return val(k) + w * (av(k) - dv(k)) + synergy(p, k); }
 const perms = L => (L.length < 2 ? [L] : L.flatMap((x, i) => perms(L.filter((_, j) => j !== i)).map(r => [x, ...r])));
 function orders(L, max) { const o = []; const go = s => { if (s.length) o.push(s); if (s.length < max) for (const x of L) if (!s.includes(x)) go([...s, x]); }; go([]); return o; }
-const BACK = { Sniper: 9, Diplomat: 8, 'Drill Sergeant': 7, 'Canopy Crew': 7, Drencher: 6, Medic: 6, Firecracker: 5, Diva: 5, 'Loaded Dice': 4, Underdog: 3, Undertow: 2, Snare: 2, Landmine: 2, 'Cheese Trap': 2, Slugger: -9, Tunneller: -9, 'Stone Wall': -7, 'Shoal Rat': -6, Martyr: -4, Ghost: -4 };
+const BACK = { Sniper: 9, Diplomat: 8, 'Drill Sergeant': 7, 'Canopy Crew': 7, Drencher: 6, Medic: 6, Diva: 5, 'Loaded Dice': 4, Underdog: 3, Undertow: 2, Snare: 2, Landmine: 2, 'Cheese Trap': 2, Slugger: -9, Tunneller: -9, 'Stone Wall': -7, 'Shoal Rat': -6, Nip: -3, Tuck: -2, 'Big Burrow': 1, 'Getaway Driver': 6, Martyr: -4, Ghost: -4 };
 const likely = L => L.slice().sort((a, b) => (BACK[a.k] || 0) - (BACK[b.k] || 0));            // the order most players would choose
 const bag = (p, line, z) => E.sideFor(p, line, z);
 const blind = (m, o) => (o && o.blind ? Object.assign({}, m, { mute: true }) : m);
@@ -33,7 +33,7 @@ function attackPlan(g, p, mods, o) {
     if (!D.length) { x.s = 1.1; x.w = x.n = 1; return; }
     const b = { mods, s: [bag(p, team, 0), bag(q, D, 1)], o: { vault: E.up(q, 'Vault Keeper'), cheese: q.cheese } }; let take = 0, lost = 0, kill = 0, w = 0, sure = 0;
     for (let i = 0; i < N; i++) { const L = Ds[Math.min(Ds.length - 1, i % 3)], r = F.sim(team, (i % 5 ? L : L.slice().reverse()), b, cfg); take += r.take; lost += r.lostA; kill += r.lostD; w += r.win; if (p.cheese + r.take >= end) sure++; }
-    const lead = q.cheese >= end - 2 ? 0.12 : 0, s = take * (1 + lead) + 0.03 * q.cheese * w - T.rat * lost + T.kill * kill + 1.2 * sure + (mods.stakes ? 0.15 * (2 * w - N) : 0);
+    const lead = q.cheese >= end - 2 ? 0.12 : 0, s = take * (1 + lead) + 0.03 * q.cheese * w - T.rat * lost + T.kill * kill + 1.2 * sure + (mods.stakes ? 0.35 * w - T.rat * (N - w) : 0);
     x.s = (x.s * x.n + s) / (x.n + N); x.w = (x.w * x.n + w) / (x.n + N); x.n += N;
   };
   let N = cfg.botTries; for (const x of L) tryOut(x, Math.max(3, N >> 2)); L.sort((a, b) => b.s - a.s); const top = L.slice(0, 12); for (const x of top) tryOut(x, N); top.sort((a, b) => b.s - a.s);
@@ -97,7 +97,7 @@ function answer(g, p, a, o) {
       case 'ffa': return [pick(a.opts, x => F.avg(RAT[x.k].atk))];
       case 'spy': return [pick(a.opts, x => E.byId(g, x.id).cheese + Math.random())];
       case 'redo': { const L = a.opts.filter(x => x.v < (x.f + 1) / 2 - 0.5).map(x => x.id); return L; }
-      case 'wanted': case 'swaptheirs': return [best(a.opts).id];
+      case 'wanted': case 'stakes': case 'swaptheirs': return [best(a.opts).id];
       case 'lose': case 'cat': case 'swapmine': return [worst(a.opts).id];
     }
     return a.opts.slice(0, a.min).map(x => x.id);
