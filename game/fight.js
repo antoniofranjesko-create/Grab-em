@@ -73,8 +73,8 @@ const FIGHT = {
   'Blind Mouse': S => 4 * behind(S, r => r.k === 'Blind Mouse'),
 };
 // What a waiting rat gives the rat fighting in front of it, and what it takes off the enemy.
-const WAIT = { 'Canopy Crew': (me, S) => (three(S, 'clan', 'Tree') ? 7 : RAT[me.k].clan === 'Tree' ? 3 : 0), 'Drill Sergeant': (me, S) => (three(S, 'job', 'Muscle') ? 7 : RAT[me.k].job === 'Muscle' ? 3 : 0), Diplomat: me => (RAT[me.k].clan !== 'Tree' ? 3 : 0) };
-const SPOIL = { Sniper: 3, Drencher: 1 };
+const WAIT = { 'Canopy Crew': (me, S) => (three(S, 'clan', 'Tree') ? 7 : RAT[me.k].clan === 'Tree' ? 3 : 0), 'Drill Sergeant': (me, S) => (three(S, 'job', 'Muscle') ? 7 : RAT[me.k].job === 'Muscle' ? 3 : 0), Diplomat: me => (RAT[me.k].clan !== 'Tree' ? 2 : 0) };
+const SPOIL = { Sniper: 2, Drencher: 1 };
 function behind(S, f) { let n = 0; for (let i = 1; i < S.line.length; i++) if (f(S.line[i])) n++; return n; }
 function matching(L) { const c = {}; let m = 0; for (const d of L) m = Math.max(m, c[d.v] = (c[d.v] || 0) + 1); return m; }
 
@@ -120,9 +120,10 @@ function settle(X, blast) {
 // What a successful attack takes.
 function steal(X, cfg, o) {
   const A = X.s[0], why = [], mute = X.mods.mute; let t = Math.max(1, Math.min(cfg.maxSteal, A.line.length)); if (t > 1) why.push(['two', 'three'][t - 2] + ' rats still standing');
-  if (!mute) { if (inLine(A, 'Pickpocket')) { t++; why.push('Pickpocket'); } if (A.line.some(r => r.k === 'Getaway Driver' && !r.wins)) { const c = A.line.filter(thief).length > 1; t += c ? 2 : 1; why.push(c ? 'Getaway Driver and another Thief' : 'Getaway Driver'); } if (A.sent === 1 && A.line[0].k === 'Loner') { t++; why.push('Loner, alone'); } if (X.rich) { t++; why.push('Miser’s savings'); } }
+  if (!mute) { if (inLine(A, 'Pickpocket')) { t++; why.push('Pickpocket'); } if (A.line.some(r => r.k === 'Getaway Driver' && !r.wins)) { t++; why.push('Getaway Driver'); X.grab = A.line.filter(thief).length > 1; } if (A.sent === 1 && A.line[0].k === 'Loner') { t++; why.push('Loner, alone'); } if (X.rich) { t++; why.push('Miser’s savings'); } }
   if (o.double) { t++; why.push('Double Down went wrong'); }
   if (o.vault && !mute && t > 1) { t = 1; why.length = 0; why.push('Vault Keeper allows only 1'); }
+  const most = cfg.mostPerTurn - (o.took || 0); if (t > most) { t = most; why.push('3 is the most in one turn'); }
   return { n: Math.min(t, o.cheese), why };
 }
 // A whole fight at once, with sensible automatic choices: how computer players weigh their odds.

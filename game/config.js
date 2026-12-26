@@ -11,6 +11,7 @@ module.exports = {
   refill: 3,                // rats played at once when your army is empty
   retreat: 1,               // 1: the attacker may go home after any duel
   attackAgain: 0,           // 1: an attacker who loses a fight may attack again
+  mostPerTurn: 3,           // nobody takes more cheese than this in one turn, so nobody can win on turn one
   maxSteal: 2,              // a successful attack steals 1 cheese for each attacker still standing, up to this many
   lossDice: 1,              // extra D6s for your first defender for each rat you lost defending, until your next turn starts
   drawInsteadOfAttack: 1,

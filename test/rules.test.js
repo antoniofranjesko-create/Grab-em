@@ -28,9 +28,9 @@ test('fighting', () => {
   const Z = fight(['Firecracker'], ['Digger']), t = +put(Z, [8], [1]).split('-')[0]; assert(t >= 9 && t <= 16);
 });
 test('waiting rats help until they step up', () => {
-  eq(duel(['Digger', 'Sniper'], ['Digger'], [5], [5]), '5-2'); eq(duel(['Digger'], ['Digger', 'Sniper'], [5], [5]), '2-5'); eq(duel(['Digger', 'Drencher'], ['Digger'], [5], [5]), '5-4');
-  eq(duel(['Swooper', 'Canopy Crew'], ['Digger'], [2], [5]), '5-5'); eq(duel(['Digger', 'Canopy Crew'], ['Digger'], [2], [5]), '2-5'); eq(duel(['Big Unit', 'Drill Sergeant'], ['Digger'], [2, 1], [5]), '6-5'); eq(duel(['Digger', 'Diplomat'], ['Digger'], [2], [5]), '5-5'); eq(duel(['Swooper', 'Diplomat'], ['Digger'], [2], [5]), '2-5');
-  const X = fight(['Digger', 'Sniper'], ['Digger']); eq(put(X, [1], [5]), '1-2'); eq(again(X, [3], [5]), '3-5');
+  eq(duel(['Digger', 'Sniper'], ['Digger'], [5], [5]), '5-3'); eq(duel(['Digger'], ['Digger', 'Sniper'], [5], [5]), '3-5'); eq(duel(['Digger', 'Drencher'], ['Digger'], [5], [5]), '5-4');
+  eq(duel(['Swooper', 'Canopy Crew'], ['Digger'], [2], [5]), '5-5'); eq(duel(['Digger', 'Canopy Crew'], ['Digger'], [2], [5]), '2-5'); eq(duel(['Big Unit', 'Drill Sergeant'], ['Digger'], [2, 1], [5]), '6-5'); eq(duel(['Digger', 'Diplomat'], ['Digger'], [2], [5]), '4-5'); eq(duel(['Swooper', 'Diplomat'], ['Digger'], [2], [5]), '2-5');
+  const X = fight(['Digger', 'Sniper'], ['Digger']); eq(put(X, [1], [5]), '1-3'); eq(again(X, [3], [5]), '3-5');
   const Y = fight(['Digger', 'Loaded Dice'], ['Digger']); for (let i = 0; i < 100; i++) { F.roll(Y, 0); assert(Y.s[0].dice[0].v !== 1); }
 });
 test('helping from home', () => { eq(duel(['Digger', 'Digger'], ['Digger'], [2], [5], { a: { home: ['General'] } }), '5-5'); eq(duel(['Digger'], ['Digger'], [2], [5], { d: { home: ['Shield Captain'] } }), '2-8'); const X = fight(['Digger', 'Digger'], ['Digger'], { a: { home: ['General'] } }); eq(put(X, [1], [5]), '4-5'); eq(again(X, [1], [5]), '1-5'); });
@@ -64,7 +64,7 @@ test('who leaves the line', () => {
 test('Tunneller', () => { const X = fight(['Tunneller'], ['Bouncer', 'Digger']); eq(X.s[1].line.length, 1); eq(X.s[1].line[0].k, 'Digger'); eq(fight(['Tunneller'], ['Bouncer']).s[1].line.length, 1); eq(fight(['Digger', 'Tunneller'], ['Bouncer', 'Digger']).s[1].line.length, 2); });
 test('stealing: one for each attacker still standing, two at most', () => {
   const s = (a, o, more) => { const X = fight(a, ['Digger']); put(X, [9, 9], [1]); F.settle(X); Object.assign(X, more); return F.steal(X, cfg, Object.assign({ cheese: 5 }, o)).n; };
-  eq(s(['Digger']), 1); eq(s(['Digger', 'Digger']), 2); eq(s(['Digger', 'Digger', 'Digger']), 2); eq(s(['Digger', 'Pickpocket']), 3); eq(s(['Digger', 'Getaway Driver']), 3); eq(s(['Getaway Driver']), 1); eq(s(['Pickpocket', 'Getaway Driver']), 5); eq(s(['Slippery', 'Getaway Driver']), 4); eq(s(['Loner']), 2); eq(s(['Loner', 'Digger']), 2); eq(s(['Digger', 'Digger'], { vault: true }), 1); eq(s(['Digger', 'Digger'], { cheese: 1 }), 1); eq(s(['Digger'], { double: true }), 2);
+  eq(s(['Digger']), 1); eq(s(['Digger', 'Digger']), 2); eq(s(['Digger', 'Digger', 'Digger']), 2); eq(s(['Digger', 'Pickpocket']), 3); eq(s(['Digger', 'Getaway Driver']), 3); eq(s(['Getaway Driver']), 1); eq(s(['Pickpocket', 'Getaway Driver']), 3); eq(s(['Slippery', 'Getaway Driver']), 3); eq(s(['Digger', 'Pickpocket'], { double: true }), 3); eq(s(['Loner']), 2); eq(s(['Loner', 'Digger']), 2); eq(s(['Digger', 'Digger'], { vault: true }), 1); eq(s(['Digger', 'Digger'], { cheese: 1 }), 1); eq(s(['Digger'], { double: true }), 2);
   const X = fight(['Digger'], ['Miser']); put(X, [8], [1]); F.settle(X); eq(F.steal(X, cfg, { cheese: 5 }).n, 2);
 });
 test('Blackout switches every ability off', () => { eq(duel(['Slugger', 'Sniper'], ['Stone Wall'], [4], [1, 2], { mods: { mute: true }, a: { home: ['General'] } }), '4-3'); });
@@ -100,6 +100,7 @@ test('an extra D6 for each rat lost defending, gone when your turn starts', () =
   for (let i = 0; i < 400; i++) { const { g, P, give } = table(4); for (const p of P) give(p, ['Big Unit', 'Hit and Run', 'Digger', 'Bouncer', 'Digger'], []); hit(g, P[0], P[3], 2); reply(g, P[3], P[3].army.slice(2, 5).map(c => c.id)); finish(g, stay); const lost = P[3].grudge; if (g.turn !== P[1].id || lost < 2) continue; eq(P[3].army.length, 5 - lost); hit(g, P[1], P[3], 2); reply(g, P[3], [P[3].army[0].id]); eq(g.fight.X.s[1].dice.filter(d => d.why === 'lost rats').length, lost); finish(g, stay); if (g.turn !== P[2].id) continue; act(g, { do: 'draw' }); eq(g.turn, P[3].id); eq(P[3].grudge, 0); return; } assert(false, 'never happened');
 });
 test('nine cheese wins at once', () => { const { g, P } = table(); P[0].cheese = 8; hit(g, P[0], P[1]); reply(g, P[1], []); eq(g.phase, 'over'); eq(g.winner, P[0].id); });
+test('three cheese is the most in one turn', () => { const { g, P, give } = table(); give(P[0], ['Slugger', 'Digger', 'Digger'], ['Open Season']); act(g, { do: 'card', id: P[0].hand[0].id }); g.t.got[P[0].id] = 2; hit(g, P[0], P[1]); reply(g, P[1], []); eq(P[0].cheese, 6); eq(g.turn, P[1].id); });      // no second attack, Open Season or not
 test('Night Raid, High Stakes and Big Burrow', () => {
   let { g, P, give } = table(); give(P[0], ['Slugger', 'Digger', 'Medic'], ['Night Raid']); act(g, { do: 'card', id: P[0].hand[0].id }); hit(g, P[0], P[1], 2); eq(ask(g, P[1]).max, 1); assert(E.answer(g, P[1].id, P[1].army.slice(0, 2).map(c => c.id)));
   let won = 0, lost = 0, dug = 0; for (let i = 0; i < 400 && !(won && lost && dug); i++) { ({ g, P, give } = table()); give(P[0], ['Big Unit', 'Slugger', 'Digger', 'Digger'], ['High Stakes']); give(P[1], ['Big Burrow', 'Digger', 'Digger', 'Digger', 'Digger'], ['Miser', 'Spy']); act(g, { do: 'card', id: P[0].hand[0].id }); hit(g, P[0], P[1], 2); reply(g, P[1], P[1].army.slice(0, 2).map(c => c.id)); const f = g.fight; finish(g, stay); const A = f.X.s[0].lost, D = f.X.s[1].lost;

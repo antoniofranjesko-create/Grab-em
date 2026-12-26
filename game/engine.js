@@ -108,7 +108,7 @@ function need(g, p) { const t = g.t; const base = t.need == null ? (p.army.lengt
 
 function* turn(g, p) {
   g.turn = p.id; g.turns++; p.siesta = false; p.grudge = 0; for (const c of p.hand) c.isNew = false;
-  const t = g.t = { need: null, extra: 0, placed: 0, special: false, attacks: 0, wins: 0, credit: 0, coffee: false, can: true, mods: {}, left: cfg.turnSeconds, back: [], undos: 0, seal: false };
+  const t = g.t = { need: null, extra: 0, placed: 0, special: false, attacks: 0, wins: 0, credit: 0, coffee: false, can: true, mods: {}, left: cfg.turnSeconds, back: [], undos: 0, seal: false, got: {} };
   const log = { turn: g.turns, player: p.name, bot: p.bot, at: Math.round((Date.now() - g.started) / 1000), played: [], attacks: 0 }; g.rec.turns.push(log); t.log = log;
   let n = 0, got = 0; for (let i = 0; i < 40 && got < cfg.drawRats; i++) { const c = top(g); if (!c) break; take(p, c); n++; if (isRat(c)) got++; }
   say(g, p.name + '’s turn: draws ' + (n === 1 ? 'a card' : n + ' cards') + '.', 'turn');
@@ -126,7 +126,7 @@ function* turn(g, p) {
   log.secs = Math.round((Date.now() - g.started) / 1000) - log.at; g.rec.cheese.push(g.players.map(q => q.cheese)); half(g);
 }
 // Undo: everything a player can change on their turn, as it was before the last action.
-function snapshot(g, what) { const { log, back, undos, seal, left, ...t } = g.t; return { what, players: g.players.map(p => ({ hand: p.hand.map(c => [c, !!c.isNew]), army: [...p.army], cheese: p.cheese, siesta: p.siesta })), deck: [...g.deck], discard: [...g.discard], t: { ...t, mods: { ...t.mods } }, attacks: log.attacks, played: [...log.played], counts: { ...g.rec.played }, mystery: [...g.rec.mystery] }; }
+function snapshot(g, what) { const { log, back, undos, seal, left, ...t } = g.t; return { what, players: g.players.map(p => ({ hand: p.hand.map(c => [c, !!c.isNew]), army: [...p.army], cheese: p.cheese, siesta: p.siesta })), deck: [...g.deck], discard: [...g.discard], t: { ...t, mods: { ...t.mods }, got: { ...t.got } }, attacks: log.attacks, played: [...log.played], counts: { ...g.rec.played }, mystery: [...g.rec.mystery] }; }
 function restore(g, u) {
   g.players.forEach((p, i) => { const s = u.players[i]; p.hand = s.hand.map(([c, n]) => { c.isNew = n; return c; }); p.army = s.army; for (const c of p.army) delete c.isNew; p.cheese = s.cheese; p.siesta = s.siesta; });
   g.deck = u.deck; g.discard = u.discard; Object.assign(g.t, u.t); g.t.log.attacks = u.attacks; g.t.log.played = u.played; g.rec.played = u.counts; g.rec.mystery = u.mystery; g.show = null;
@@ -143,7 +143,10 @@ function whyNot(g, p, q, team) {
   if (team.some(c => c.k === 'Kingslayer') && q.cheese < most(g)) return 'Kingslayer can only attack the player with the most cheese.';
   return null;
 }
-function canAttack(g, p) { return (g.t.can || g.t.credit > 0) && targets(g, p).some(q => fighters(p).some(c => !whyNot(g, p, q, [c]))); }
+// Every cheese that changes hands goes through here: nobody gains more than three in one turn, attacker or defender.
+const gained = (g, p) => g.t.got[p.id] || 0;
+function pay(g, from, to, n) { n = Math.max(0, Math.min(n, from.cheese, cfg.mostPerTurn - gained(g, to))); from.cheese -= n; to.cheese += n; g.t.got[to.id] = gained(g, to) + n; return n; }
+function canAttack(g, p) { return gained(g, p) < cfg.mostPerTurn && (g.t.can || g.t.credit > 0) && targets(g, p).some(q => fighters(p).some(c => !whyNot(g, p, q, [c]))); }
 function cantPlay(g, p, c) {
   const seen = q => q !== p && q.army.length;
   if (c.k === 'Back from the Dead' && !g.discard.some(isRat)) return 'No rats in the discard pile yet.';
@@ -256,7 +259,7 @@ function* attack(g, p, q, ids) {
     D = got[q.id].map(id => q.army.find(c => c.id === id));
   }
   if (!D.length) {                      // no fight: one cheese changes hands
-    q.cheese--; p.cheese++; f.stage = 'end'; f.result = { gave: true, n: 1, chose: able.length > 0 }; rec.result = able.length ? 'gave up a cheese' : 'nobody could defend';
+    pay(g, q, p, 1); f.stage = 'end'; f.result = { gave: true, n: 1, chose: able.length > 0 }; rec.result = able.length ? 'gave up a cheese' : 'nobody could defend';
     say(g, q.name + (able.length ? ' gives up 1 cheese instead of defending.' : ' has nobody to defend and loses 1 cheese.')); yield pause(2300); g.fight = null; win(g); return;
   }
   if (t.mods.light) {                   // Searchlight: the attacker sees the line and may change their own
@@ -291,7 +294,7 @@ function* attack(g, p, q, ids) {
       hot = true; note(k + '! ' + { Undertow: o.name + '’s highest die will count as 0.', Snare: o.name + '’s total will be halved.', 'Cheese Trap': o.name + ' pays 1 cheese.', Landmine: 'Both rats blow up.' }[k]);
     }
     if (f.duel > 1) yield pause(hot ? 1500 : 500);
-    for (const [z, w, o] of [[0, p, q], [1, q, p]]) if (traps[z] === 'Cheese Trap' && o.cheese) { o.cheese--; w.cheese++; say(g, o.name + ' gives ' + w.name + ' 1 cheese.'); yield pause(700); win(g); }
+    for (const [z, w, o] of [[0, p, q], [1, q, p]]) if (traps[z] === 'Cheese Trap' && pay(g, o, w, 1)) { say(g, o.name + ' gives ' + w.name + ' 1 cheese.'); yield pause(700); win(g); }
     if (boom) { out(F.settle(X, true)); f.past.push({ a: a.k, b: b.k, blast: true }); yield pause(1500); continue; }
     F.dice(X);
 
@@ -326,12 +329,13 @@ function* attack(g, p, q, ids) {
 
   const won = A.line.length > 0 && !fled; f.stage = 'end'; const res = f.result = { won, fled, n: 0, why: [] };
   if (won) {
-    const s = F.steal(X, cfg, { double, vault: B.home.includes('Vault Keeper'), cheese: q.cheese }); q.cheese -= s.n; p.cheese += s.n; res.n = s.n; res.why = s.why; t.wins++;
+    const s = F.steal(X, cfg, { double, vault: B.home.includes('Vault Keeper'), cheese: q.cheese, took: gained(g, p) }); pay(g, q, p, s.n); res.n = s.n; res.why = s.why; t.wins++;
     say(g, p.name + ' wins the fight and steals ' + cheeses(s.n) + (s.why.length ? ' (' + s.why.join(', ') + ')' : '') + '.', 'steal');
+    if (X.grab && q.hand.length) { const [x] = q.hand.splice(Math.floor(Math.random() * q.hand.length), 1); take(p, x); note('Combo! Getaway Driver and another Thief: ' + p.name + ' also takes a card from ' + q.name + '’s hand.'); }
     if (!t.mods.mute && F.inLine(A, 'Coffee Rat') && !t.coffee) { t.coffee = true; t.credit++; note('Coffee Rat: ' + p.name + ' may attack once more.'); }
   } else {
     say(g, q.name + ' holds.', 'hold'); if (cfg.attackAgain) t.can = true;
-    if (double) { const n = Math.min(2, p.cheese); p.cheese -= n; q.cheese += n; res.back = n; if (n) note('Double Down pays off: ' + q.name + ' takes ' + cheeses(n) + '.'); }
+    if (double) { const n = pay(g, p, q, 2); res.back = n; if (n) note('Double Down pays off: ' + q.name + ' takes ' + cheeses(n) + '.'); }
   }
   rec.seen = [team, D].map(L => L.map(c => (f.met[c.id] ? c.k : 'a rat'))); rec.won = won; rec.fled = fled; rec.stole = res.n; yield pause(2300); win(g);
   if (t.mods.stakes) {                 // the winner takes a rat, or the attacker pays one

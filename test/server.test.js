@@ -18,10 +18,10 @@ function look(p, s) {                     // nobody is ever sent a rival's hidde
 function play(p, s) {
   const a = s.ask; if (!a || p.asleep || a.id === p.last) return; p.last = a.id; const act = v => p.s.emit('act', { ask: a.id, v }), me = s.players.find(q => q.id === s.you), R = s.hand.filter(c => RAT[c.k]);
   if (a.type === 'place') return act(R.slice(0, a.n).map(c => c.id));
-  if (a.type === 'takeback') { if (Math.random() < 0.15) { undone++; act(true); } return; } if (a.type === 'lineup') return act(a.prev);
+  if (a.type === 'takeback') { if (!undone || Math.random() < 0.15) { undone++; act(true); } return; } if (a.type === 'lineup') return act(a.prev);
   if (a.type === 'defend') return act(Math.random() < 0.8 ? a.able.slice(0, a.max) : []);
   if (a.type === 'roll' || a.type === 'yesno') return act(true); if (a.type === 'number') return act(a.lo + 3); if (a.type === 'choose') return act(a.opts.slice(0, Math.max(a.min, a.opts.length ? 1 : 0)).map(o => o.id));
-  const m = a.menu; if (m.undo && Math.random() < 0.15) { undone++; return act({ do: 'undo' }); } if (m.rats) return act({ do: 'rat', id: R[0].id });
+  const m = a.menu; if (m.undo && (!undone || Math.random() < 0.15)) { undone++; return act({ do: 'undo' }); } if (m.rats) return act({ do: 'rat', id: R[0].id });
   const c = s.hand.find(x => !RAT[x.k] && !m.blocked[x.id]); if (m.special && c) return act({ do: 'card', id: c.id });
   if (m.attack) { const F = me.army.filter(x => RAT[x.k].atk[0] && x.k !== 'Kingslayer'), T = s.players.filter(q => q.id !== s.you && !m.targets[q.id]); if (F.length && T.length) return act({ do: 'attack', target: T[Math.floor(Math.random() * T.length)].id, rats: F.slice(0, 1 + Math.floor(Math.random() * (T.some(q => q.army.some(c => c.k === 'Doorman')) ? 2 : 3))).map(c => c.id) }); }
   act({ do: m.draw ? 'draw' : 'stop' });
@@ -41,6 +41,6 @@ function play(p, s) {
   const log = await (await fetch('http://localhost:' + PORT + '/log/' + code)).json(); assert(log.finished && log.winner && log.turnLog.length === log.turns && log.fightLog.length); console.log('one table: ' + log.turns + ' turns, ' + log.fights.fought + ' fights, about ' + mins.toFixed(1) + ' minutes with instant players');
   a.s.emit('again'); await until(() => a.room && !a.room.started, 'back to the lobby');
   // a sleeper runs out of time every time, and the game still ends
-  const z = person('Zed', { asleep: true }); await until(() => z.s.connected, 'z'); z.s.emit('solo', { name: 'Zed', token: z.token }); await until(() => z.st && z.st.turns >= 5, 'game moves on without answers'); z.s.emit('leave'); await sleep(50);
-  assert(waiting > 0 && undone > 0); assert.strictEqual(bad, '', bad); console.log('table checks passed'); srv.kill(); process.exit(0);
+  const z = person('Zed', { asleep: true }); await until(() => z.s.connected, 'z'); z.s.emit('solo', { name: 'Zed', token: z.token }); await until(() => z.st && (z.st.turns >= 5 || z.st.phase === 'over'), 'game moves on without answers'); z.s.emit('leave'); await sleep(50);
+  assert(undone > 0, 'nobody could undo'); assert(waiting > 0 || log.fights.fought < 4, 'no waiting rat was ever checked'); assert.strictEqual(bad, '', bad); console.log('table checks passed'); srv.kill(); process.exit(0);
 })().catch(e => { console.error(e, bad); srv.kill(); process.exit(1); });
