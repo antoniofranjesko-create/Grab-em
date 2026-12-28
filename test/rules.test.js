@@ -6,17 +6,17 @@ const rat = (k, o) => Object.assign({ id: 't' + (++id), k }, o);
 const line = L => L.map(k => rat(k));
 function fight(a, d, o) { o = o || {}; const X = F.begin(F.side(line(a), Object.assign({ cheese: 5 }, o.a)), F.side(line(d), Object.assign({ cheese: 5 }, o.d)), o.mods, true); F.tunnel(X); F.face(X); F.dice(X); return X; }
 const dice = (X, z) => X.s[z].dice.map(d => d.f).sort((a, b) => a - b).join(',');
-function put(X, a, d) { X.s[0].dice.forEach((x, i) => { x.v = a[i]; }); X.s[1].dice.forEach((x, i) => { x.v = d[i]; }); F.total(X); return X.s[0].total + '-' + X.s[1].total; }
+function put(X, a, d) { X.s[0].dice.forEach((x, i) => { x.v = a[i] || 0; }); X.s[1].dice.forEach((x, i) => { x.v = d[i] || 0; }); F.total(X); return X.s[0].total + '-' + X.s[1].total; }
 const duel = (a, d, av, dv, o) => put(fight(a, d, o), av, dv);
 const again = (X, av, dv) => { F.settle(X); F.face(X); F.dice(X); return put(X, av, dv); };       // settle this duel, then play the next
 
 test('dice', () => {
   eq(dice(fight(['Big Unit'], ['Slugger']), 0), '8,8'); eq(dice(fight(['Diva', 'Digger'], ['Slugger']), 0), '6'); eq(dice(fight(['Diva'], ['Slugger']), 0), '6');
-  const Y = fight(['Digger', 'Diva'], ['Slugger', 'Digger']); put(Y, [1], [6]); F.settle(Y); F.face(Y); F.dice(Y); eq(dice(Y, 0), '12,12');
-  eq(dice(fight(['Copycat'], ['Bouncer']), 0), '8,8'); eq(dice(fight(['Big Unit'], ['Shrinker']), 0), '6,6'); eq(dice(fight(['Slugger', 'Digger'], ['Digger'], { mods: { giant: true } }), 0), '12');
-  eq(dice(fight(['Slugger'], ['Slugger'], { d: { extra: 2 } }), 1), '6,6,6'); eq(dice(fight(['Slugger'], ['Digger'], { d: { home: ['Old Boiler'] } }), 1), '6,12'); eq(dice(fight(['Slugger'], ['Digger', 'Digger'], { d: { home: ['Old Boiler'] } }), 1), '12');
+  const Y = fight(['Digger', 'Diva'], ['Slugger', 'Digger']); put(Y, [1], [6]); F.settle(Y); F.face(Y); F.dice(Y); eq(dice(Y, 0), '8,8,8');
+  eq(dice(fight(['Copycat'], ['Bouncer']), 0), '8,8'); eq(dice(fight(['Big Unit'], ['Shrinker']), 0), '6'); eq(dice(fight(['Slugger', 'Digger'], ['Digger'], { mods: { giant: true } }), 0), '8,8'); eq(dice(fight(['Slugger'], ['Shrinker'], { mods: { giant: true } }), 0), '6');
+  eq(dice(fight(['Slugger'], ['Slugger'], { d: { extra: 2 } }), 1), '6,6,6'); eq(dice(fight(['Slugger'], ['Spy'], { d: { home: ['Old Boiler'] } }), 1), '6,8'); eq(dice(fight(['Slugger'], ['Spy', 'Digger'], { d: { home: ['Old Boiler'] } }), 1), '8');
 });
-test('extra dice for lost rats help the first defender only', () => { const X = fight(['Slugger'], ['Slugger', 'Digger'], { d: { extra: 2 } }); eq(dice(X, 1), '6,6,6'); put(X, [8], [1, 1, 1]); F.settle(X); F.face(X); F.dice(X); eq(dice(X, 1), '12'); });
+test('extra dice for lost rats help the first defender only', () => { const X = fight(['Slugger'], ['Slugger', 'Digger'], { d: { extra: 2 } }); eq(dice(X, 1), '6,6,6'); put(X, [8], [1, 1, 1]); F.settle(X); F.face(X); F.dice(X); eq(dice(X, 1), '6,6'); });
 test('fighting', () => {
   eq(duel(['Slugger'], ['Digger'], [4], [4]), '7-4'); eq(duel(['Slugger', 'Digger'], ['Digger'], [4], [4]), '9-4'); eq(duel(['Twin Fangs'], ['Digger'], [3, 3], [1]), '10-1'); eq(duel(['Pickpocket'], ['Bouncer'], [3], [2, 3]), '3-8'); eq(duel(['Digger'], ['Bouncer'], [3], [2, 3]), '3-8'); eq(duel(['Slugger'], ['Bouncer'], [3], [2, 3]), '6-5');
   eq(duel(['Shoal Rat', 'Slugger', 'Miser'], ['Digger'], [1], [1]), '7-1'); eq(duel(['Swooper'], ['Slugger'], [2], [1]), '6-1'); eq(duel(['Berserker'], ['Digger'], [4], [1]), '8-1'); eq(duel(['Loner'], ['Digger'], [5], [1]), '9-1'); eq(duel(['Loner', 'Digger'], ['Digger'], [5], [1]), '5-1');
@@ -36,8 +36,8 @@ test('waiting rats help until they step up', () => {
 test('helping from home', () => { eq(duel(['Digger', 'Digger'], ['Digger'], [2], [5], { a: { home: ['General'] } }), '5-5'); eq(duel(['Digger'], ['Digger'], [2], [5], { d: { home: ['Shield Captain'] } }), '2-8'); const X = fight(['Digger', 'Digger'], ['Digger'], { a: { home: ['General'] } }); eq(put(X, [1], [5]), '4-5'); eq(again(X, [1], [5]), '1-5'); });
 test('rare combos', () => {
   eq(duel(['Big Unit', 'Slugger', 'Drill Sergeant'], ['Digger'], [2, 1], [5]), '10-5'); eq(duel(['Big Unit', 'Digger', 'Drill Sergeant'], ['Digger'], [2, 1], [5]), '6-5'); eq(duel(['Snare', 'Copycat', 'Canopy Crew'], ['Digger'], [2], [5]), '9-5');
-  const go = L => { const X = fight(['Kamikaze'], L, { d: { home: ['Shield Captain'] } }); put(X, [9, 9], [1, 1]); F.settle(X); X.s[0].line.push(Object.assign({}, fight(['Digger'], ['Digger']).s[0].line[0], { pos: 1 })); return again2(X); }, again2 = X => { F.face(X); F.dice(X); return put(X, [5], [2, 2]); };
-  eq(go(['Medic', 'Bin Lid']), '5-7'); eq(go(['Digger', 'Bin Lid']), '5-4');
+  const second = home => { const X = fight(['Big Unit'], ['Digger', 'Bin Lid'], { d: { home } }); put(X, [8, 8], [1]); return again(X, [4], [2, 2]); };
+  eq(second(['Shield Captain']), '4-4'); eq(second(['Shield Captain', 'Doorman']), '4-7'); eq(second(['Shield Captain', 'Spy']), '4-4');
 });
 test('changing dice', () => { const X = fight(['Acrobat'], ['Slugger']); X.s[0].dice[0].v = 1; F.flip(X, 0, X.s[0].dice[0].id); eq(X.s[0].dice[0].v, 8); });
 test('traps go off when they step up from behind another rat, for one duel, and not against Sapper', () => {
@@ -132,5 +132,6 @@ test('Spy takes a rat from a hand', () => { const { g, P, give } = table(); give
 test('Searchlight shows the defenders before the attacker settles', () => {
   const { g, P, give } = table(); give(P[0], ['Slugger', 'Digger', 'Loner'], ['Searchlight']); act(g, { do: 'card', id: P[0].hand[0].id }); hit(g, P[0], P[1]); reply(g, P[1], P[1].army.slice(0, 2).map(c => c.id)); const a = ask(g, P[0]); eq(a.type, 'lineup'); eq(a.guard.map(c => c.k).join(), 'Slugger,Digger'); assert(E.answer(g, P[0].id, [])); eq(E.answer(g, P[0].id, [P[0].army[2].id, P[0].army[1].id]), null); while (g.pause) E.resume(g); eq(g.fight.X.s[0].line.map(r => r.k).join(), 'Loner,Digger');
 });
+test('only D6 and D8', () => { for (const [k, r] of Object.entries(RAT)) for (const x of [r.atk, r.def]) assert(x[1] === 6 || x[1] === 8, k); });
 test('every card can be read', () => { for (const [k, r] of Object.entries(RAT)) assert(r.text && r.clan && r.job && r.art && r.atk.length === 2 && r.def.length === 2, k); eq(Object.keys(RAT).length, 58); eq(Object.keys(E.MYST).length, 15); });
 console.log(n + ' rule checks passed');

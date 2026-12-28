@@ -224,7 +224,7 @@ function* playCard(g, p, c) {
     case 'Open Season': g.t.credit++; line(p.name + ' may attack twice this turn.'); break;
     case 'Photo Finish': mods.plus = cfg.photoFinish; line(p.name + ' adds ' + cfg.photoFinish + ' to every attack total this turn.'); break;
     case 'Do-Over': mods.redo = true; line(p.name + ' may re-roll dice once this turn.'); break;
-    case 'Growth Spurt': mods.giant = true; line(p.name + '’s first attacker rolls D12s this turn.'); break;
+    case 'Growth Spurt': mods.giant = true; line(p.name + '’s first attacker rolls an extra D8 this turn.'); break;
     case 'Night Raid': mods.raid = true; line('Anyone ' + p.name + ' attacks this turn can defend with only one rat.'); break;
     case 'Blackout': mods.mute = true; line('No rat’s abilities work in ' + p.name + '’s attacks this turn.'); break;
     case 'High Stakes': mods.stakes = true; line('If ' + p.name + ' beats a player this turn, ' + p.name + ' takes one of their rats. Losing costs ' + p.name + ' a rat.'); break;

@@ -7,7 +7,7 @@ const { rats: RAT } = require('./cards');
 const rnd = n => 1 + Math.floor(Math.random() * n);
 const avg = d => d[0] * (d[1] + 1) / 2;
 
-function side(line, o) { return Object.assign({ home: [], extra: 0, cheese: 0 }, o, { line: line.map((r, i) => ({ id: r.id, k: r.k, pos: i, wins: 0, curse: 0, met: false })), sent: line.length, trio: line.length === 3 ? line.map(r => RAT[r.k]) : null, guards: line.length > 1 && line.every(r => RAT[r.k].job === 'Guard'), lost: 0 }); }
+function side(line, o) { return Object.assign({ home: [], extra: 0, cheese: 0 }, o, { line: line.map((r, i) => ({ id: r.id, k: r.k, pos: i, wins: 0, curse: 0, met: false })), sent: line.length, trio: line.length === 3 ? line.map(r => RAT[r.k]) : null, lost: 0 }); }
 // Combos: all three rats of a line share a clan or a job.
 const three = (S, key, v) => !!S.trio && S.trio.every(r => r[key] === v);
 const begin = (a, d, mods, trace) => ({ mods: mods || {}, trace: !!trace, s: [a, d] });
@@ -28,9 +28,9 @@ function dice(X) {
       if (me.k === 'Diva' && !last(S, me)) { n = 1; f = 6; }
       if (me.k === 'Copycat' && foe.k !== 'Copycat') [n, f] = z ? RAT[foe.k].atk : RAT[foe.k].def;
     }
-    if (!z && X.mods.giant && me.pos === 0) f = 12;
-    if (!mute && !z && foe.k === 'Shrinker' && f > 6) f = 6;
+    if (!mute && !z && foe.k === 'Shrinker') { n = Math.min(n, 1); f = 6; }
     S.dice = []; for (let i = 0; i < n; i++) S.dice.push({ id: ++id, f, v: null, was: [] });
+    if (!z && X.mods.giant && me.pos === 0 && (mute || foe.k !== 'Shrinker')) S.dice.push({ id: ++id, f: 8, v: null, was: [], why: 'Growth Spurt' });
     if (z) {                             // extra D6s for lost rats help the first defender
       if (S.extra && me.pos === 0) for (let i = 0; i < S.extra; i++) S.dice.push({ id: ++id, f: 6, v: null, was: [], why: 'lost rats' });
       if (!mute && S.home.includes('Old Boiler') && (last(S, me) || alone(S))) S.dice.push({ id: ++id, f: 6, v: null, was: [], why: 'Old Boiler' });
@@ -42,7 +42,7 @@ function set(d, v, why) { d.was.push({ v: d.v, why }); d.v = v; }
 function loaded(X, z) { const S = X.s[z]; if (!X.mods.mute && inLine(S, 'Loaded Dice')) for (const d of S.dice) if (d.v === 1) set(d, 6, 'Loaded Dice'); }
 function roll(X, z) {
   const S = X.s[z], me = S.line[0], mute = X.mods.mute;
-  for (const d of S.dice) { d.v = rnd(d.f); if (!mute && me.k === 'Long Shot' && !d.why && d.v <= 4) set(d, rnd(d.f), 'Long Shot'); }
+  for (const d of S.dice) { d.v = rnd(d.f); if (!mute && me.k === 'Long Shot' && !d.why && d.v <= 2) set(d, rnd(d.f), 'Long Shot'); }
   if (!mute && me.k === 'Gambler' && S.call && S.dice.length) S.right = Math.max(0, 2 - Math.abs(S.dice[0].v - S.call));      // 2: exactly right
   loaded(X, z);
 }
@@ -94,7 +94,7 @@ function total(X) {
       for (let i = 1; i < S.line.length; i++) { const w = S.line[i], g = WAIT[w.k]; if (g) add(w.k, g(me, S)); }
       for (let i = 1; i < O.line.length; i++) { const w = O.line[i]; if (SPOIL[w.k]) add(w.k, -SPOIL[w.k]); }
       if (me.pos === 0) { if (!z && S.home.includes('General')) add('General', 3); }
-      if (z && S.home.includes('Shield Captain') && (me.pos === 0 || S.guards)) add('Shield Captain', 3);
+      if (z && S.home.includes('Shield Captain') && (me.pos === 0 || S.home.filter(k => RAT[k].job === 'Guard').length > 1)) add('Shield Captain', 3);
       if (me.curse) add('Haunted', -me.curse);
     }
     if (!z && X.mods.plus) add('Photo Finish', X.mods.plus);
