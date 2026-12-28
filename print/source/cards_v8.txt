@@ -1,0 +1,60 @@
+Big Unit        A 2D8 D 1D8 attack 59 defend 55
+Twin Fangs      A 2D6 D 1D12 attack 50 defend 67
+Bouncer         A 1D6 D 2D8 attack 20 defend 86
+Bin Lid         A 1D6 D 2D6 attack 20 defend 82
+Slugger         A 1D8 D 1D6 attack 49 defend 47
+Undertow        A 1D6 D 1D12 attack 21 defend 94
+Shoal Rat       A 1D8 D 1D8 attack 30 defend 58
+Drencher        A 1D8 D 1D12 attack 37 defend 75
+Lookout         A 1D6 D 1D12 attack 20 defend 67
+Plus One        A 1D6 D 1D12 attack 20 defend 67
+Pickpocket      A 1D8 D 1D8 attack 27 defend 55
+Slippery        A 1D8 D 2D6 attack 27 defend 73
+Long Shot       A 1D12 D 1D8 attack 51 defend 65
+Gambler         A 1D8 D 1D12 attack 32 defend 69
+Mind Reader     A 1D8 D 1D12 attack 27 defend 77
+Swooper         A 1D8 D 1D8 attack 42 defend 56
+Sniper          A 1D8 D 1D6 attack 52 defend 48
+Snare           A 1D6 D 1D12 attack 21 defend 90
+Double Down     A 1D8 D 2D6 attack 28 defend 73
+Canopy Crew     A 1D8 D 1D8 attack 32 defend 60
+Copycat         A 1D8 D 1D12 attack 28 defend 65
+Sapper          A 1D8 D 1D12 attack 28 defend 67
+Hoarder         A 1D6 D 1D12 attack 20 defend 68
+Acrobat         A 1D8 D 1D8 attack 44 defend 78
+Digger          A 1D8 D 1D12 attack 36 defend 79
+Stone Wall      A 1D6 D 2D6 attack 20 defend 87
+Landmine        A 1D6 D 1D12 attack 21 defend 78
+Tunneller       A 1D8 D 1D8 attack 44 defend 56
+Berserker       A 1D6 D 1D6 attack 48 defend 72
+Loaded Dice     A 1D8 D 2D6 attack 33 defend 85
+Firecracker     A 1D8 D 1D12 attack 32 defend 69
+Shrinker        A 1D6 D 2D6 attack 20 defend 83
+Medic           A 1D8 D 2D6 attack 27 defend 74
+Spy             A 1D8 D 1D12 attack 27 defend 68
+Cheese Trap     A 1D6 D 1D12 attack 20 defend 67
+Kamikaze        A 2D12 D 1D12 attack 75 defend 68
+Kingslayer      A 2D8 D 1D6 attack 58 defend 47
+Coffee Rat      A 1D8 D 1D12 attack 27 defend 67
+Getaway Driver  A 1D8 D 1D12 attack 27 defend 67
+Miser           A 1D8 D 1D8 attack 27 defend 76
+Doorman         A 1D6 D 2D6 attack 20 defend 73
+Nip             A 1D6 D 1D8 attack 21 defend 55
+Martyr          A 1D6 D 2D6 attack 20 defend 73
+Blind Mouse     A 1D8 D 1D12 attack 28 defend 67
+Hit and Run     A 2D8 D 0D8 attack 57 defend 16
+General         A 1D8 D 1D12 attack 28 defend 68
+Ghost           A 1D6 D 1D8 attack 35 defend 70
+Diva            A 2D12 D 1D12 attack 57 defend 61
+Diplomat        A 1D8 D 1D12 attack 34 defend 72
+Tuck            A 1D6 D 1D8 attack 20 defend 56
+Underdog        A 1D8 D 1D8 attack 41 defend 66
+Old Boiler      A 0D6 D 3D6 attack 4 defend 89
+Loner           A 1D12 D 1D8 attack 53 defend 69
+Big Burrow      A 1D6 D 1D12 attack 21 defend 67
+Vault Keeper    A 1D6 D 2D8 attack 21 defend 82
+Grave Robber    A 1D6 D 1D12 attack 20 defend 67
+Drill Sergeant  A 1D8 D 1D8 attack 31 defend 59
+Shield Captain  A 1D8 D 2D6 attack 27 defend 75
+Home Alone      A 1D6 D 1D6 attack 20 defend 47
+average attack 0.320 defend 0.680
