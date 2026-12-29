@@ -86,7 +86,7 @@ function close(room) { clear(room); delete rooms[room.code]; for (const c of roo
 // ---------- time ----------
 function clear(room) { for (const t of room.timers) clearTimeout(t); room.timers = []; }
 function later(room, ms, fn) { const step = room.step; room.timers.push(setTimeout(() => { if (room.step !== step || !rooms[room.code]) return; try { fn(); } catch (e) { console.error(e); } }, Math.max(0, wait(ms)))); }
-function useClock(room) { const g = room.game; if (room.turnFrom && g.t) { g.t.left = Math.max(cfg.turnFloor, g.t.left - (Date.now() - room.turnFrom) * SPEED / 1000); } room.turnFrom = null; }
+function useClock(room) { const g = room.game; if (room.turnFrom && g.t) { g.t.left = Math.max(modeOf(room).cfg.turnFloor, g.t.left - (Date.now() - room.turnFrom) * SPEED / 1000); } room.turnFrom = null; }
 
 // Call after every change. Starts a new clock only when the game is waiting for something new.
 function tick(room, force) {
@@ -95,12 +95,12 @@ function tick(room, force) {
   if (g.phase === 'over') { clear(room); room.step = g.step; room.deadline = room.total = null; return sendState(room); }
   if (g.step !== room.step || force) {
     clear(room); room.step = g.step; room.deadline = room.total = null; room.turnFrom = null;
-    if (g.pause) { const f = g.fight, slow = !f || [f.att, f.def].some(id => !E.byId(g, id).bot); later(room, g.pause * (slow ? 1 : 0.65), () => { E.resume(g); tick(room); }); }
+    if (g.pause) { const f = g.fight, tv = room.screens.length > 0, c = modeOf(room).cfg, slow = tv || !f || [f.att, f.def].some(id => !E.byId(g, id).bot), extra = tv && f && g.pause >= 1500 ? (f.result ? c.showEnd : f.shown ? c.showDuel : 0) || 0 : 0; later(room, g.pause * (slow ? 1 : 0.65) + extra, () => { E.resume(g); tick(room); }); }
     else {
       const people = g.asks.filter(a => !a.done && !a.optional && !E.byId(g, a.who).bot);
       if (people.length) {
-        const away = people.every(a => !seatOf(room, a.who).socket); let secs = Math.max(...people.map(a => (a.type === 'turn' ? Math.max(cfg.turnFloor, g.t.left) : a.secs))); if (away) secs = Math.min(secs, OFFLINE_SECONDS);
-        room.total = people[0].type === 'turn' ? cfg.turnSeconds * 1000 : secs * 1000; room.deadline = Date.now() + wait(secs * 1000); if (people[0].type === 'turn') room.turnFrom = Date.now();
+        const away = people.every(a => !seatOf(room, a.who).socket); let secs = Math.max(...people.map(a => (a.type === 'turn' ? Math.max(modeOf(room).cfg.turnFloor, g.t.left) : a.secs))); if (away) secs = Math.min(secs, OFFLINE_SECONDS);
+        room.total = people[0].type === 'turn' ? modeOf(room).cfg.turnSeconds * 1000 : secs * 1000; room.deadline = Date.now() + wait(secs * 1000); if (people[0].type === 'turn') room.turnFrom = Date.now();
         later(room, secs * 1000 + 400, () => { useClock(room); for (const a of people) if (!a.done) auto(room, a, true); tick(room); });
       }
       g.asks.forEach((a, i) => { if (!a.done && !a.optional && E.byId(g, a.who).bot) later(room, ({ turn: 1300, roll: 700, defend: 2200, send: 2000, bet: 1500, lineup: 1500, place: 900 }[a.type] || 1200) + Math.random() * 700 + i * 60, () => { auto(room, a); tick(room); }); });

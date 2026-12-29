@@ -59,8 +59,14 @@ const until = (g, f, choose) => { let i = 0; while (!f(g)) { step(g, choose); as
 const mine = g => g.asks[0] && g.asks[0].type === 'turn' && !g.asks[0].done;
 const give = (p, army, hand) => { p.free = false; p.army = army.map(rat); p.hand = (hand || []).map(rat); };
 
+test('a bet can come true before the fight ends, and then stays true', () => {
+  const i = x => C.bets.findIndex(b => b.t === x), d = { a: 9, b: 1, win: true, pa: 0, pb: 0, da: [9], db: [1] }, r = { lost: [0, 1], ties: 1, traps: 0, backup: 0, duels: [d, d, d] };
+  assert(K.early(i('A tie'), r)); assert(!K.early(i('Exactly 3 duels'), r)); assert(!K.early(i('The attacker wins without losing a rat'), r)); for (const t of K.LATE) assert(K.CHECK[t], t);
+  for (let k = 0; k < 40; k++) { const g = setup(4); let n = 0; while (g.phase !== 'over' && n < 6) { step(g); const f = g.fight, b = f && f.bets; if (f && f.result && b && b.done && !f.seenHit) { f.seenHit = 1; n++; (b.hit || []).forEach((h, j) => assert(!h || b.done[j], C.bets[b.cards[j]].t)); b.cards.forEach((c, j) => { if (b.done[j] && !K.LATE.has(C.bets[c].t)) assert(b.hit && b.hit[j], C.bets[c].t); }); } } }
+});
+
 test('the start: 12 cheese, nine cards each, three rats free', () => {
-  const g = setup(4), P = g.players; eq(P.map(p => p.cheese).join(), '12,12,12,12'); eq(g.deck.length, 80 - 36); eq(P[0].hand.length, 6); eq(P[0].pile.length, 3); eq(g.asks.length, 4); eq(g.asks[0].n, 3); eq(setup(3).players[0].cheese, 15); eq(setup(8).players[0].hand.length + setup(8).players[0].pile.length, 8); eq(setup(8).rounds, 2);
+  const g = setup(4), P = g.players; eq(P.map(p => p.cheese).join(), '12,12,12,12'); eq(g.deck.length, 80 - 36); eq(P[0].hand.length, 9); eq(P[0].pile.length, 0); eq(g.asks.length, 4); eq(g.asks[0].n, 3); eq(setup(3).players[0].cheese, 15); eq(setup(8).players[0].hand.length + setup(8).players[0].pile.length, 8); eq(setup(8).rounds, 2);
   until(g, mine, a => (a.why === 'plus' ? [] : undefined)); eq(g.phase, 'play'); for (const p of P) { assert(p.army.length >= 3); const c = 12 + F.income(p.army.map(x => x.k)); eq(p.cheese, c); }
 });
 test('extra rats and new cards cost 1 cheese, six rats at most, and both can be paid only before attacking', () => {

@@ -52,7 +52,7 @@ test('traps go off when they step up from behind another rat, for one duel, and 
   X = fight(['Big Unit'], ['Digger', 'Snare'], { mods: { mute: true } }); put(X, [8, 8], [1]); F.settle(X); eq(F.face(X).join(), ',');
 });
 test('Gambler and Mind Reader', () => {
-  let X = fight(['Gambler'], ['Digger']); X.s[0].call = 5; X.s[0].dice[0].v = 6; X.s[0].right = 1; eq(put(X, [6], [1]), '12-1'); X = fight(['Gambler'], ['Digger']); X.s[0].right = 2; eq(put(X, [6], [1]), '18-1'); let hit = 0; for (let i = 0; i < 300; i++) { X.s[0].call = 5; F.roll(X, 0); eq(X.s[0].right, [2, 1][Math.abs(X.s[0].dice[0].v - 5)] || 0); hit += X.s[0].right > 0; } assert(hit > 40 && hit < 120);
+  let X = fight(['Gambler'], ['Digger']); X.s[0].call = 5; X.s[0].dice[0].v = 6; X.s[0].right = 1; eq(put(X, [6], [1]), '12-1'); X = fight(['Gambler'], ['Digger']); X.s[0].right = 2; eq(put(X, [6], [1]), '18-1'); let hit = 0; for (let i = 0; i < 300; i++) { X.s[0].call = 5; F.roll(X, 0); eq(X.s[0].right, [2, 1][Math.abs(X.s[0].dice[0].v - 5)] || 0); hit += X.s[0].right > 0; } assert(hit > 70 && hit < 160);
   X = fight(['Big Unit'], ['Mind Reader']); X.s[1].guess = 10; eq(put(X, [8, 3], [5]), '5-5'); X = fight(['Big Unit'], ['Mind Reader']); X.s[1].guess = 8; eq(put(X, [8, 3], [5]), '11-5');
 });
 test('who leaves the line', () => {

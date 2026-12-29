@@ -21,7 +21,7 @@ function view(g, me, ask, base) {
     const face = (z, r, i) => (known(z, r) ? { id: r.id, k: r.k } : { id: 'q' + z + i }), gone = (z, r) => f.gone[z].some(x => x.id === r.id);
     const line = z => { const fr = front(z); return { front: fr ? { ...face(z, fr, 0), out: gone(z, fr) } : null, wait: S[z].line.filter(r => r !== fr).map((r, i) => face(z, r, i + 1)), gone: f.gone[z].filter(r => !fr || r.id !== fr.id).map((r, i) => ({ ...face(z, r, 'g' + i), how: r.how })), left: S[z].line.length }; };
     const sum = !!f.shown, dice = z => (S[z].dice && STAGES.includes(f.stage) ? S[z].dice.map(d => ({ id: d.id, f: d.f, why: d.why, v: f.roll[z] ? d.v : null, was: d.was.map(w => w.why) })) : null);
-    const b = f.bets, bets = b && { cards: b.cards, open: b.open, on: b.open ? b.on : {}, done: b.done, back: !!b.back, got: b.got || null };
+    const b = f.bets, bets = b && { cards: b.cards, open: b.open, on: b.open ? b.on : {}, done: b.done, hit: b.hit || null, back: !!b.back, got: b.got || null };
     v.fight = { n: f.n, att: f.att, def: f.def, stage: f.stage, duel: f.duel, tries: f.tries || 0, team: !S && f.team && own(0) ? f.team : null, count: f.count, notes: f.notes, roll: f.roll, shown: f.shown, result: f.result, bets, sides: S ? [0, 1].map(z => ({ ...line(z), dice: dice(z), parts: sum && S[z].parts, sum: sum && S[z].sum, total: sum ? S[z].total : null, mult: sum && S[z].mult })) : null };
   }
   return v;

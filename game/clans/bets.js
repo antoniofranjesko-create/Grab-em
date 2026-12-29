@@ -23,6 +23,8 @@ const CHECK = {
   'A rat rolls the same number on two dice': r => any(r, d => pair(d.da) || pair(d.db)), 'Somebody rolls an 8': r => any(r, d => [...d.da, ...d.db].includes(8)), 'Both fighting rats roll a 1 in the same duel': r => any(r, d => d.da.includes(1) && d.db.includes(1)),
   'A trap goes off': r => r.traps > 0, 'A backup rat joins': r => r.backup > 0, 'The attacker goes home early': r => r.fled, 'The defender gives up': r => r.gave, 'The attacker steals 5 or more by winning': r => r.won && !r.gave && r.stole >= 5,
 };
+// These can only be known when the fight is over. All others are true for good the moment they happen.
+const LATE = new Set(['The attacker wins without losing a rat', 'The defender holds without losing a rat', 'Whoever loses the 1st duel wins the fight', 'Exactly 3 duels', 'The attacker goes home early', 'The defender gives up', 'The attacker steals 5 or more by winning']);
 const names = Object.keys(CHECK);
-module.exports = { CHECK, names, won: (i, r) => !!CHECK[bets[i].t](r) };
+module.exports = { CHECK, names, LATE, early: (i, r) => !LATE.has(bets[i].t) && !!CHECK[bets[i].t](r), won: (i, r) => !!CHECK[bets[i].t](r) };
 for (const b of bets) if (!CHECK[b.t]) throw new Error('no check for bet: ' + b.t);

@@ -62,8 +62,8 @@ function* run(g) {
   for (g.round = 1; g.round <= g.rounds; g.round++) {
     g.phase = 'setup'; g.t = null; g.turn = null; const order = from(g, g.players[(g.round - 1) % n]); g.first = order[0].id;
     say(g, 'Round ' + g.round + ' of ' + g.rounds + '.', 'turn');
-    for (const p of g.players) { p.pile = shuffle([...p.pile, ...p.hand, ...p.lost]); p.hand = []; p.lost = []; p.free = false; for (let i = 0; i < cfg.hand; i++) { const c = p.pile.pop(); if (c) take(p, c, true); } }
-    if (g.round > 1) say(g, 'Everyone shuffles their beaten rats and hand back in and draws ' + cfg.hand + '.');
+    for (const p of g.players) { p.pile = shuffle([...p.pile, ...p.hand, ...p.lost]); p.hand = []; p.lost = []; p.free = false; for (let i = 0; i < (g.round > 1 ? cfg.hand : cfg.handFirst); i++) { const c = p.pile.pop(); if (c) take(p, c, true); } }
+    if (g.round > 1) say(g, 'Everyone shuffles their beaten rats and hand back into their own pile and draws ' + cfg.hand + ' of their own cards.');
     yield* fill(g, order, g.round === 1 ? 'setup' : 'round');
     const rows = order.map(p => { const k = F.income(p.army.map(c => c.k)); p.cheese += k; g.rec.income[p.name] = (g.rec.income[p.name] || 0) + k; return { id: p.id, n: k }; });
     for (const w of rows) if (w.n) say(g, byId(g, w.id).name + '’s Scavengers bring ' + cheeses(w.n) + '.');
@@ -147,6 +147,7 @@ function* attack(g, p, q) {
 
   if (!D.length) { f.stage = 'end'; giveUp(); } else {
     const X = f.X = F.begin(F.side(team, sideFor(p, team)), F.side(D, sideFor(q, D)), true), [A, B] = X.s, card = {}; for (const c of [...team, ...D]) card[c.id] = c;
+    const seeBets = () => { if (f.bets) f.bets.hit = f.bets.cards.map((i, j) => !!(f.bets.hit && f.bets.hit[j]) || K.early(i, { ...R, lost: [A.lost, B.lost] })); };      // a bet that has already come true
     f.stage = 'lines'; f.count = [A.sent, B.sent]; say(g, p.name + ' sends ' + COUNT[A.sent] + ', ' + q.name + ' sends ' + COUNT[B.sent] + '.');
     let double = false; if (D.some(c => c.k === 'Double Down')) { double = (yield [yesNo(q, 'double', 'Double Down?', 'Double down', 'Not this time', 'Win and you take 2 cheese from ' + p.name + '. Lose and they steal 1 extra.')])[q.id]; if (double) note(q.name + ' doubles down!'); }
     yield pause(1500);
@@ -185,11 +186,11 @@ function* attack(g, p, q) {
         f.stage = 'change'; const L = [[p, A, 0], [q, B, 1]].filter(([, Z]) => RAT[Z.line[0].k].flip && F.own(Z).length);
         if (L.length) { const r = yield L.map(([w, Z]) => choose(w, 'flip', Z.line[0].k + ': turn a die over?', F.own(Z).map(d => ({ id: d.id, f: d.f, v: d.v })), { min: 0, kind: 'die', skip: 'Leave it', note: 'A die becomes its opposite side: 1 becomes the highest number.' })); let any = false; for (const [w, Z, z] of L) { const id = r[w.id][0]; if (id) { F.flip(X, z, id); any = true; note(Z.line[0].k + ' turns it over: now ' + Z.dice.find(d => d.id === id).v + '.'); } } if (any) yield pause(800); }
         F.total(X); f.stage = 'duel'; f.shown = { win: X.win, a: A.total, b: B.total, tie: X.tie, tieFor: X.tieFor }; if (A.total === B.total) R.ties++;
-        if (!X.tie || tries > 20) break; say(g, 'A tie, ' + A.total + ' all. Both roll again.', 'duel'); yield pause(1700); f.shown = null; f.roll = [false, false]; f.tries++; F.dice(X, true);
+        if (!X.tie || tries > 20) break; seeBets(); say(g, 'A tie, ' + A.total + ' all. Both roll again.', 'duel'); yield pause(1700); f.shown = null; f.roll = [false, false]; f.tries++; F.dice(X, true);
       }
       if (X.tieFor) note(X.tieFor + ' wins ties.'); if (A.right || B.right) note('Gambler ' + (Math.max(A.right, B.right) > 1 ? 'is exactly right: the total triples!' : 'called it: the total doubles!'));
-      F.note(R, X); say(g, (X.win ? p.name + '’s ' + a.k + ' beats ' + b.k : q.name + '’s ' + b.k + ' beats ' + a.k) + ', ' + Math.max(A.total, B.total) + ' to ' + Math.min(A.total, B.total) + '.', 'duel');
-      yield pause(1500); yield* out(F.settle(X)); yield pause(600);
+      F.note(R, X); seeBets(); say(g, (X.win ? p.name + '’s ' + a.k + ' beats ' + b.k : q.name + '’s ' + b.k + ' beats ' + a.k) + ', ' + Math.max(A.total, B.total) + ' to ' + Math.min(A.total, B.total) + '.', 'duel');
+      yield pause(1500); yield* out(F.settle(X)); seeBets(); yield pause(600);
       if (A.line.length && B.line.length) {        // either side may stop here
         f.stage = 'rest'; f.pair = f.shown = null; for (const Z of X.s) Z.dice = null; const n = Math.min(q.cheese, cfg.giveUp - (B.home.includes('Vault Keeper') ? 1 : 0));
         const r = yield [yesNo(p, 'retreat', 'Fight on?', 'Fight on', 'Go home', 'You have ' + COUNT[A.line.length] + ' left against ' + COUNT[B.line.length] + '. If you go home, your rats are safe but you steal nothing.'), yesNo(q, 'giveup', 'Fight on?', 'Fight on', 'Give up ' + n + ' cheese', 'You have ' + COUNT[B.line.length] + ' left against ' + COUNT[A.line.length] + '. If you give up, your rats are safe.')];
