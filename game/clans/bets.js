@@ -17,6 +17,7 @@ const CHECK = {
   'The attacker’s 1st rat totals 13 or more': rat(0, 0, 13), 'The attacker’s 2nd rat totals 10 or more': rat(0, 1, 10), 'The defender’s 1st rat totals 11 or more': rat(1, 0, 11), 'The defender’s 2nd rat totals 10 or more': rat(1, 1, 10), 'The defender’s 3rd rat totals 8 or more': rat(1, 2, 8),
   'A total of exactly 7': tot(n => n === 7), 'A total of exactly 9': tot(n => n === 9), 'A total of exactly 11': tot(n => n === 11), 'A total of exactly 13': tot(n => n === 13), 'A total of exactly 15': tot(n => n === 15),
   'A total of 15 or more': tot(n => n >= 15), 'A total of 17 or more': tot(n => n >= 17), 'A total of 20 or more': tot(n => n >= 20), 'A total of 2 or less': tot(n => n <= 2), 'A total of 0': tot(n => n === 0),
+  'The attacker wins the 1st duel by 3 or more': r => !!r.duels[0] && !r.duels[0].blast && r.duels[0].win && r.duels[0].a - r.duels[0].b >= 3, 'Both sides lose two rats or more': r => r.lost[0] > 1 && r.lost[1] > 1, 'A duel won by 9 or more': gap(n => n >= 9),
   'A tie': r => r.ties > 0, 'A duel won by exactly 1': gap(n => n === 1), 'A duel won by 8 or more': gap(n => n >= 8), 'A duel won by 12 or more': gap(n => n >= 12),
   'One rat wins 2 duels in a row': r => streak(r) >= 2, 'One rat wins 3 duels in a row': r => streak(r) >= 3,
   'A rat rolls the same number on two dice': r => any(r, d => pair(d.da) || pair(d.db)), 'Somebody rolls an 8': r => any(r, d => [...d.da, ...d.db].includes(8)), 'Both fighting rats roll a 1 in the same duel': r => any(r, d => d.da.includes(1) && d.db.includes(1)),

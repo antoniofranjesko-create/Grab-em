@@ -8,11 +8,11 @@ function together(ks, k) {                    // how well a rat fits an army
   const c = clan => F.count(ks, clan); let v = 0; const is = clan => F.isOf(k, clan);
   if (is('Water')) { const n = c('Water'), m = F.count([k], 'Water'); if (n < 2 && n + m >= 2) v += 0.7; else if (!n) v += 0.1; }
   if (is('Tree')) v += 0.28 * Math.min(3, c('Tree')); if (is('Burrow')) v += 0.22 * Math.min(3, c('Burrow')); if (is('Grave')) v += 0.26 * Math.min(3, c('Grave'));
-  if (k === 'Small Fry' && ks.every(F.onlyD6)) v += 2; if (ks.includes('Small Fry')) v += F.onlyD6(k) ? 0.5 : -0.8;
+  if (k === 'Small Fry') v += 0.4 * ks.filter(F.onlyD6).length; if (ks.includes('Small Fry') && F.onlyD6(k)) v += 0.4;
   if (!RAT[k].atk[0] && ks.filter(x => RAT[x].atk[0]).length < 3) v -= 1; if (!RAT[k].def[0] && ks.filter(x => RAT[x].def[0]).length < 3) v -= 1;
   return v;
 }
-const want = (ks, k, start) => base(k) + together(ks, k) + (wins[k] || 0) + (start ? F.count([k], 'Scavengers') : 0);
+const want = (ks, k, start) => base(k) + together(ks, k) + (wins[k] || 0) + (start ? F.income([k]) : 0);
 const best = (L, f) => L.map(x => [f(x), x]).sort((a, b) => b[0] - a[0])[0];
 const names = p => p.army.map(c => c.k), sims = n => Array.from({ length: n });
 
@@ -51,7 +51,7 @@ function chance(X, z, digging) { let w = 0; const N = 70, foe = 1 - z, rolled = 
 // Fight on, from the middle of a fight. The enemy's hidden rats are replaced by others who could be there.
 function onwards(g, f, z, N) {
   const X = f.X, W = [E.byId(g, f.att), E.byId(g, f.def)], foe = W[1 - z], S = X.s, could = (z ? E.fightersFor(g, foe, W[1]) : E.canDefend(foe)).filter(c => !f.met[c.id]);
-  let take = 0, won = 0, lost = [0, 0]; for (let i = 0; i < N; i++) { const mix = could.map(c => [Math.random(), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]); let j = 0; const L = S.map((s, y) => s.line.map(r => (y === z || f.met[r.id] ? r : { ...r, k: (mix[j++] || r).k }))), o = s => ({ home: s.home, sent: s.sent, water: s.water, burrow: s.burrow, grave: s.grave, backed: s.backed, saved: s.saved, fry: s.fry, cheese: s.cheese }); const r = F.sim(L[0], L[1], { on: true, s: S.map(o), o: { vault: S[1].home.includes('Vault Keeper'), cheese: W[1].cheese } }); take += r.take; won += r.won; lost[0] += r.lost[0]; lost[1] += r.lost[1]; }
+  let take = 0, won = 0, lost = [0, 0]; for (let i = 0; i < N; i++) { const mix = could.map(c => [Math.random(), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]); let j = 0; const L = S.map((s, y) => s.line.map(r => (y === z || f.met[r.id] ? r : { ...r, k: (mix[j++] || r).k }))), o = s => ({ home: s.home, sent: s.sent, water: s.water, burrow: s.burrow, grave: s.grave, backed: s.backed, saved: s.saved, dug: s.dug, redug: s.redug, fry: s.fry, cheese: s.cheese }); const r = F.sim(L[0], L[1], { on: true, s: S.map(o), o: { vault: S[1].home.includes('Vault Keeper'), cheese: W[1].cheese } }); take += r.take; won += r.won; lost[0] += r.lost[0]; lost[1] += r.lost[1]; }
   return { take: take / N, won: won / N, lost: lost.map(x => x / N) };
 }
 function answer(g, p, a, o) {
@@ -63,12 +63,12 @@ function answer(g, p, a, o) {
     case 'place': { const L = p.hand.slice(), ks = names(p), out = []; for (let i = 0; i < a.n; i++) { const c = best(L.filter(x => !out.includes(x)), x => want(ks, x.k, a.why !== 'refill' && a.why !== 'burrow'))[1]; out.push(c); ks.push(c.k); } return out.map(c => c.id); }
     case 'send': { const z = a.side, q = E.byId(g, z ? f.att : f.def), x = line(g, p, q, z, p.army.filter(c => a.able.includes(c.id)), a.max, z && f.scout && f.team ? f.team : null); if (z && x.v > a.price + 0.25) return []; return x.team.map(c => c.id); }
     case 'number': {
-      if (a.why !== 'mind') return a.hi - 1; let t = 0; for (let i = 0; i < 40; i++) { const c = copy(f.X); F.roll(c, 0); F.roll(c, 1); c.s[1].guess = null; F.total(c); t += c.s[0].total; } return Math.max(a.lo, Math.min(a.hi, Math.round(t / 40)));
+      if (a.why !== 'mind') return a.hi - 2; let t = 0; for (let i = 0; i < 40; i++) { const c = copy(f.X); F.roll(c, 0); F.roll(c, 1); c.s[1].guess = null; F.total(c); t += c.s[0].total; } return Math.max(a.lo, Math.min(a.hi, Math.round(t / 40)));
     }
     case 'yesno': {
       if (a.why === 'dig') { const z = f.att === p.id ? 0 : 1; return chance(f.X, z, true) > chance(f.X, z, false) + 0.02; }
       if (a.why === 'retreat') { const r = onwards(g, f, 0, 60); return r.take - T.rat * r.lost[0] + T.rat / 2 * r.lost[1] > 0; }
-      if (a.why === 'giveup') { const r = onwards(g, f, 1, 60); return r.take + T.quit * r.lost[1] <= Math.min(p.cheese, cfg.giveUp - (f.X.s[1].home.includes('Vault Keeper') ? 2 : 0)) + 0.1; }
+      if (a.why === 'giveup') { const r = onwards(g, f, 1, 60); return r.take + T.quit * r.lost[1] <= Math.min(p.cheese, cfg.giveUp - (f.X.s[1].home.includes('Vault Keeper') ? 1 : 0)) + 0.1; }
       if (a.why === 'double') { const q = E.byId(g, f.att), D = f.X.s[1].line, A = E.fightersFor(g, q, p); let w = 0; for (const _ of sims(60)) w += fight(q, guess(A, 0, 3), p, D).won; return w / 60 < 0.4; }
       return true;
     }

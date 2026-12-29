@@ -17,7 +17,7 @@ const betCard = (i, act, on, tag) => '<' + (act ? 'button data-act="' + act + '"
 const modePick = (m, act) => '<div class="modes" role="radiogroup" aria-label="Which game">' + [['clans', 'Clans and bets', 'New to test. 3 to 8 players: five clans, bet cards, most cheese wins.'], ['classic', 'Classic', '3 to 6 players: Mystery cards, first to 9 cheese.']].map(([k, n, t]) => '<button role="radio" aria-checked="' + (m === k) + '" data-act="' + act + '" data-id="' + k + '" class="' + (m === k ? 'on' : '') + '"><b>' + n + '</b><span>' + t + '</span></button>').join('') + '</div>';
 
 // ---------- the table ----------
-const cTop = () => '<b>' + (st.round ? 'Round ' + st.round + ' of ' + st.rounds : 'Getting ready') + '</b><span class="dim small">Shared deck ' + st.deck + '</span>';
+const cTop = () => '<b>' + (st.round ? 'Round ' + st.round + ' of ' + st.rounds : 'Getting ready') + '</b>' + (shared() ? viewLink() : '<span class="dim small">Shared deck ' + st.deck + '</span>');
 function cActions() {
   const m = st.ask.menu, M = me();
   if (ui.mode === 'attack') return '<div class="act"><p>' + (ui.target ? 'You choose your rats after the bets.' : 'Tap a player to attack.') + '</p><div class="btns">' + btn('cancel', 'Back', 'low') + btn('attack2', ui.target ? 'Attack ' + P(ui.target).name : 'Attack', 'go', ui.target ? '' : 'disabled') + '</div></div>';
@@ -47,19 +47,24 @@ function cMid(f) {                      // the words between the two sides
   return '';
 }
 function cFight() {
-  const f = st.fight, a = st.ask, w = st.waiting.filter(x => x !== st.you).map(x => P(x).name); let body, foot; const early = !f.sides && !f.result;
+  if (mini()) return miniFight();
+  const f = st.fight, a = st.ask, early = !f.sides && !f.result; let body;
   if (early) body = '<div class="crews">' + [f.att, f.def].filter(id => !(a && a.type === 'send' && id === st.you)).map(crew).join('') + '</div>' + (f.bets && !f.bets.open ? (a && a.type === 'bet' ? '' : '<div class="blist">' + f.bets.cards.map(i => betCard(i)).join('') + '</div>') : betStrip(f)) + (f.team ? '<p class="seen">Lighthouse sees them coming: ' + f.team.map((c, i) => (i + 1) + ' ' + c.k).join(', ') + '.</p>' : '');
   else body = '<div class="ring">' + sideUI(f, 0) + '<div class="notes" aria-live="polite">' + cMid(f) + f.notes.slice(f.result ? -1 : -2).map(x => '<span>' + x + '</span>').join('') + '</div>' + sideUI(f, 1) + '</div>' + betStrip(f);
+  return '<div class="inn"><div class="clock"><i></i></div><h2>' + (f.att === st.you ? 'You attack ' + P(f.def).name : P(f.att).name + ' attacks ' + nm(f.def)) + '</h2>' + body + '</div>' + cFoot(f, a, early);
+}
+function cFoot(f, a, early) {
+  const w = st.waiting.filter(x => x !== st.you).map(x => P(x).name); let foot;
   if (a && a.type === 'bet') foot = cBet(a); else if (a && a.type === 'send') foot = cSend(a); else if (a && a.type === 'roll') foot = '<div class="fa"><div class="btns">' + btn('roll', 'Roll your dice', 'go rollbtn') + '</div></div>'; else if (a) foot = '<div class="fa">' + askUI(a) + '</div>';
   else foot = '<div class="fa wait"><p>' + (early && f.stage === 'bets' ? 'Bets are open. ' : early ? 'Both sides choose in secret. ' : '') + (w.length ? 'Waiting for ' + andList(w) : '&nbsp;') + '</p>' + (st.change ? '<div class="btns" style="max-width:260px">' + btn('change', 'Change my choice', 'low') + '</div>' : '') + '</div>';
-  return '<div class="inn"><div class="clock"><i></i></div><h2>' + (f.att === st.you ? 'You attack ' + P(f.def).name : P(f.att).name + ' attacks ' + nm(f.def)) + '</h2>' + body + '</div>' + foot;
+  return foot;
 }
 function cShow() { const s = st.show, any = s.rows.some(r => r.n); return '<h2>Round ' + s.round + ' of ' + st.rounds + '</h2><p class="ln">' + (s.first === st.you ? 'You start.' : P(s.first).name + ' starts.') + '</p>' + (any ? '<div class="income">' + s.rows.map(r => '<div><b>' + Nm(r.id) + '</b><span>' + (r.n ? '+' + r.n + ' ' + wedge : '–') + '</span></div>').join('') + '</div><p class="dim">Cheese from Scavengers</p>' : '<p class="dim">No Scavengers, no extra cheese.</p>'); }
 
 // ---------- help, cards, the end ----------
 const clansHelp = () => '<div class="chelp">' + Object.entries(C2.clans).map(([n, c]) => '<div class="' + cClass(n) + '">' + clanIcon(n) + '<p><b>' + n + ': ' + c.name + '.</b> ' + c.long + '</p></div>').join('') + '</div>';
 function cDetail() {
-  if (ui.menu) return '<h2>Table ' + st.code + '</h2><div class="btns col" style="width:100%">' + btn('clans', 'The five clans') + btn('betlist', 'All the bet cards') + btn('pile', 'My other cards') + btn('tut', 'How to play') + '<a class="btn" href="/log/' + st.code + '" download>Download the game so far</a>' + btn('leave', 'Leave the game', 'low') + btn('close', 'Back to the game', 'go') + '</div><p class="small">Version ' + st.version + '</p>';
+  if (ui.menu) return '<h2>Table ' + st.code + '</h2><div class="btns col" style="width:100%">' + btn('clans', 'The five clans') + btn('betlist', 'All the bet cards') + btn('pile', 'My other cards') + btn('tut', 'How to play') + '<a class="btn" href="/log/' + st.code + '" download>Download the game so far</a>' + btn('leave', 'Leave the game', 'low') + btn('close', 'Back to the game', 'go') + '</div><p class="small">' + (shared() ? 'Shared screen connected.' : 'Shared screen: on a TV, tablet or laptop, open ' + location.host + '/tv and type ' + st.code + '.') + ' Version ' + st.version + '.</p>';
   if (ui.clans) return '<h2>The five clans</h2>' + clansHelp() + '<p class="small">Diplomat counts as a rat of every clan.</p><div class="btns">' + btn('close', 'Close') + '</div>';
   if (ui.betlist) return '<h2>The ' + C2.bets.length + ' bet cards</h2><p class="small">A bet costs 1 cheese. If it comes true you get it back, and win what the card pays. If the card names a rat or a duel that never comes, the bet is lost. If the defender gives up, bets that haven’t come true go back.</p><div class="blist all">' + C2.bets.map((_, i) => betCard(i)).join('') + '</div><div class="btns">' + btn('close', 'Close') + '</div>';
   if (ui.pile) { const L = (t, ks, e) => '<h2>' + t + '</h2><div class="opts many">' + (ks.length ? ks.map((k, i) => tile({ id: t + i, k }, 'read')).join('') : '<p>' + e + '</p>') + '</div>'; return L('Your pile', st.pile, 'Empty. Your beaten rats go in when you next need a card.') + L('Beaten rats', st.lost, 'None. They come back next round.') + '<div class="btns">' + btn('close', 'Close') + '</div>'; }

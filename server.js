@@ -13,6 +13,7 @@ app.use('/art', express.static(path.join(__dirname, 'public/art'), { maxAge: '7d
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/cards.js', (q, r) => r.sendFile(path.join(__dirname, 'game', 'cards.js')));
 app.get('/clans-cards.js', (q, r) => r.sendFile(path.join(__dirname, 'game', 'clans', 'cards.js')));
+app.get('/tv', (q, r) => r.redirect('/?screen='));
 app.get('/version', (q, r) => r.json({ version: VERSION }));
 app.get('/log/:code', (q, r) => {
   const room = rooms[String(q.params.code).toUpperCase()]; if (!room || !room.game) return r.status(404).json({ error: 'No game at that table' });
@@ -66,9 +67,21 @@ function view(room, seat) {
   }
   return v;
 }
+// The shared screen: a TV, tablet or laptop that shows the table and holds no seat. It gets what a stranger looking at the table could see: no hands, no line-ups, no bets before they are turned over.
+const NOBODY = { id: null, hand: [], pile: [], lost: [], army: [] };
+function screenView(room, sc) {
+  const g = room.game, V = modeOf(room).V; if (!V) return null;
+  const v = V.view(g, NOBODY, null, { version: VERSION, code: room.code, you: null, screen: true, phase: g.phase, step: g.step, turn: g.turn, turns: g.turns, winner: g.winner, players: g.players.map(p => { const s = seatOf(room, p.id); return { id: p.id, name: p.name, bot: p.bot, online: p.bot || !!(s && s.socket) }; }),
+    left: room.deadline ? Math.max(0, room.deadline - Date.now()) : null, total: room.total || null, waiting: g.asks.filter(a => !a.done && !a.optional).map(a => a.who), change: false, feedAt: sc.fed, feed: g.feed.slice(sc.fed) });
+  sc.fed = g.feed.length; return v;
+}
 const hostOf = room => (room.seats.find(s => !s.bot && s.socket) || {}).id;
-function sendRoom(room) { for (const s of humans(room)) s.socket.emit('room', { code: room.code, you: s.id, host: hostOf(room), started: !!room.game, mode: room.mode, version: VERSION, players: room.seats.map(x => ({ id: x.id, name: x.name, bot: x.bot, online: x.bot || !!x.socket })), min: modeOf(room).cfg.minPlayers, max: modeOf(room).cfg.maxPlayers }); }
-function sendState(room) { for (const s of humans(room)) s.socket.emit('state', view(room, s)); }
+function sendRoom(room) {
+  const r = { code: room.code, host: hostOf(room), started: !!room.game, mode: room.mode, version: VERSION, screens: room.screens.length, players: room.seats.map(x => ({ id: x.id, name: x.name, bot: x.bot, online: x.bot || !!x.socket })), min: modeOf(room).cfg.minPlayers, max: modeOf(room).cfg.maxPlayers };
+  for (const s of humans(room)) s.socket.emit('room', { ...r, you: s.id }); for (const c of room.screens) c.socket.emit('room', { ...r, you: null, screen: true });
+}
+function sendState(room) { for (const s of humans(room)) s.socket.emit('state', view(room, s)); for (const c of room.screens) { const v = screenView(room, c); if (v) c.socket.emit('state', v); } }
+function close(room) { clear(room); delete rooms[room.code]; for (const c of room.screens.splice(0)) c.socket.emit('screenEnd', 'That table has closed.'); }
 
 // ---------- time ----------
 function clear(room) { for (const t of room.timers) clearTimeout(t); room.timers = []; }
@@ -104,11 +117,11 @@ function auto(room, a, simple) {         // a computer player's answer, also use
 // ---------- rooms ----------
 function addSeat(room, data, socket, bot) { const s = { id: 's' + crypto.randomBytes(4).toString('hex'), name: cleanName(room, data.name), token: bot ? null : String(data.token || '').slice(0, 64), bot: !!bot, socket: socket || null }; room.seats.push(s); return s; }
 function addBot(room) { const free = BOT_NAMES.filter(n => !room.seats.some(s => s.name === n)); addSeat(room, { name: free[crypto.randomInt(free.length)] }, null, true); }
-function start(room) { for (const s of room.seats) s.fed = 0; room.game = modeOf(room).E.newGame(room.seats); room.step = null; sendRoom(room); tick(room); }
-function backToLobby(room) { clear(room); room.step = null; room.game = null; room.seats = room.seats.filter(s => s.bot && !s.token || s.socket); if (!humans(room).length) delete rooms[room.code]; else sendRoom(room); }
+function start(room) { for (const s of [...room.seats, ...room.screens]) s.fed = 0; room.game = modeOf(room).E.newGame(room.seats); room.step = null; sendRoom(room); tick(room); }
+function backToLobby(room) { clear(room); room.step = null; room.game = null; room.seats = room.seats.filter(s => s.bot && !s.token || s.socket); if (!humans(room).length) close(room); else sendRoom(room); }
 
 io.on('connection', socket => {
-  let room = null, seat = null;
+  let room = null, seat = null, screen = null;
   const fail = m => socket.emit('oops', m);
   const attach = (r, s) => {
     if (s.socket && s.socket !== socket) { s.socket.emit('replaced'); s.socket.disconnect(true); }
@@ -119,16 +132,20 @@ io.on('connection', socket => {
   const on = (name, fn) => socket.on(name, d => { try { fn(d && typeof d === 'object' ? d : {}); } catch (e) { console.error(name, e); fail('Something went wrong. Try that again.'); } });
   const find = d => rooms[String(d.code || '').toUpperCase().trim()], mine = (r, d) => r && d.token && r.seats.find(s => s.token === String(d.token).slice(0, 64));
 
-  const create = d => { const r = { code: newCode(), mode: cleanMode(d.mode), seats: [], game: null, timers: [] }; rooms[r.code] = r; attach(r, addSeat(r, d, socket)); };
-  on('create', d => { if (room) return; create(d); sendRoom(room); });
-  on('solo', d => { if (room) return; create(d); for (let i = 0; i < 3; i++) addBot(room); start(room); });
+  const create = d => { const r = { code: newCode(), mode: cleanMode(d.mode), seats: [], screens: [], game: null, timers: [] }; rooms[r.code] = r; attach(r, addSeat(r, d, socket)); };
+  on('create', d => { if (room || screen) return; create(d); sendRoom(room); });
+  on('solo', d => { if (room || screen) return; create(d); for (let i = 0; i < 3; i++) addBot(room); start(room); });
   on('join', d => {
-    if (room) return; const r = find(d); if (!r) return fail('No table with that code. Check it and try again.');
+    if (room || screen) return; const r = find(d); if (!r) return fail('No table with that code. Check it and try again.');
     const old = mine(r, d); if (old) return back(r, old);
     if (r.game) return fail('That game has already started.'); if (r.seats.length >= modeOf(r).cfg.maxPlayers) return fail('That table is full.');
     attach(r, addSeat(r, d, socket)); sendRoom(r);
   });
-  on('rejoin', d => { if (room) return; const r = find(d), s = mine(r, d); if (!s) return socket.emit('rejoinFail'); back(r, s); });
+  on('rejoin', d => { if (room || screen) return; const r = find(d), s = mine(r, d); if (!s) return socket.emit('rejoinFail'); back(r, s); });
+  on('screen', d => {
+    if (room || screen) return; const r = find(d); if (!r) return socket.emit('screenEnd', 'No table with that code. Check it and try again.'); if (r.screens.length >= 4) return socket.emit('screenEnd', 'That table already has four shared screens.');
+    screen = { socket, fed: 0, room: r }; r.screens.push(screen); sendRoom(r); const v = r.game && screenView(r, screen); if (v) socket.emit('state', v);
+  });
   on('addBot', () => { if (room && !room.game && room.seats.length < modeOf(room).cfg.maxPlayers) { addBot(room); sendRoom(room); } });
   on('removeBot', d => { if (room && !room.game) { room.seats = room.seats.filter(s => !(s.bot && s.id === d.id)); sendRoom(room); } });
   on('mode', d => { if (!room || room.game) return; const m = cleanMode(d.mode); if (room.seats.length > MODES[m].cfg.maxPlayers) return fail('That game is for ' + MODES[m].cfg.maxPlayers + ' players at most.'); room.mode = m; sendRoom(room); });
@@ -144,15 +161,15 @@ io.on('connection', socket => {
     if (!room || !seat || seat.socket !== socket) { room = seat = null; return; }
     const r = room, s = seat; room = seat = null; s.socket = null;
     if (!r.game) {
-      const drop = () => { if (s.socket || r.game) return; r.seats = r.seats.filter(x => x !== s); if (!r.seats.some(x => !x.bot)) delete rooms[r.code]; else sendRoom(r); };
+      const drop = () => { if (s.socket || r.game) return; r.seats = r.seats.filter(x => x !== s); if (!r.seats.some(x => !x.bot)) close(r); else sendRoom(r); };
       if (leaving) drop(); else { s.dropTimer = setTimeout(drop, LOBBY_GRACE_MS); sendRoom(r); } return;
     }
     if (leaving && !s.bot && r.game.phase !== 'over') { s.bot = true; E.byId(r.game, s.id).bot = true; E.say(r.game, s.name + ' left. A computer player takes over.'); }
-    if (!humans(r).length) r.emptyTimer = setTimeout(() => { clear(r); delete rooms[r.code]; }, EMPTY_ROOM_MS);
+    if (!humans(r).length) r.emptyTimer = setTimeout(() => close(r), EMPTY_ROOM_MS);
     tick(r, leaving);
   }
   on('leave', () => { gone(true); socket.emit('left'); });
-  socket.on('disconnect', () => gone(false));
+  socket.on('disconnect', () => { if (screen) { const r = screen.room; r.screens = r.screens.filter(c => c !== screen); screen = null; if (rooms[r.code]) sendRoom(r); return; } gone(false); });
 });
 
 const PORT = process.env.PORT || 3000;

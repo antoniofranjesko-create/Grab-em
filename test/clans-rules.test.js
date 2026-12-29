@@ -6,18 +6,19 @@ function fight(a, d, o) { o = o || {}; const X = F.begin(F.side(line(a), Object.
 function put(X, a, d) { X.s[0].dice.forEach((x, i) => { x.v = a[i] || 0; }); X.s[1].dice.forEach((x, i) => { x.v = d[i] || 0; }); F.total(X); return X.s[0].total + '-' + X.s[1].total; }
 const duel = (a, d, av, dv, o) => put(fight(a, d, o), av, dv), again = (X, av, dv) => { const ev = F.settle(X); F.face(X); F.dice(X); X.ev = ev; return put(X, av, dv); };
 
-test('the deck: 80 cards, 16 for each clan, 41 different bets', () => {
-  const c = {}; let all = 0; for (const r of Object.values(RAT)) { c[r.clan] = (c[r.clan] || 0) + (r.copies || 1); all += r.copies || 1; assert(r.atk[1] === 6 || r.atk[1] === 8); assert(r.def[1] === 6 || r.def[1] === 8); assert(r.text && r.art && Number.isFinite(r.a) && Number.isFinite(r.d)); }
-  eq(all, 80); eq(c.Water, 16); eq(c.Burrow, 16); eq(c.Grave, 16); eq(c.Scavengers, 16); eq(c.Tree + c['Every clan'], 16); assert(C.bets.length >= 30); eq(new Set(C.bets.map(b => b.t)).size, C.bets.length); assert(C.bets.every(b => b.p >= 1 && b.p <= 4));
+test('the deck: 80 cards, 16 for each clan, 40 different bets, no traps', () => {
+  const c = {}; let all = 0; for (const r of Object.values(RAT)) { c[r.clan] = (c[r.clan] || 0) + (r.copies || 1); all += r.copies || 1; assert(r.atk[1] === 6 || r.atk[1] === 8); assert(r.def[1] === 6 || r.def[1] === 8); assert(!r.trap); assert(!/[+−]\d/.test(r.text) || /total|dice|cheese/.test(r.text), r.text); assert(r.text && r.art && Number.isFinite(r.a) && Number.isFinite(r.d)); }
+  eq(all, 80); eq(c.Water, 16); eq(c.Burrow, 16); eq(c.Grave, 16); eq(c.Scavengers, 16); eq(c.Tree + c['Every clan'], 16); eq(C.bets.length, 40); eq(new Set(C.bets.map(b => b.t)).size, C.bets.length); assert(C.bets.every(b => b.p >= 1 && b.p <= 5));
 });
 test('Chain: +3 for each Tree rat waiting behind', () => { eq(duel(['Swooper', 'Nip', 'Tuck'], ['Big Unit'], [1, 1], [1]), '8-1'); eq(duel(['Swooper', 'Canopy Crew'], ['Big Unit'], [1, 1], [1]), '8-1'); eq(duel(['Swooper', 'Diplomat'], ['Big Unit'], [1, 1], [1]), '5-1'); eq(duel(['Sniper', 'Nip'], ['Big Unit'], [4], [1]), '4-1'); });
 test('Revenge: +3 for each Grave rat already beaten', () => {
-  const X = fight(['Brawler', 'Zombie', 'Underdog'], ['Big Unit']); put(X, [1, 1], [8, 8]); eq(again(X, [1, 1], [8, 8]), '5-16'); eq(X.ev[0].how, 'dead'); eq(again(X, [1, 1], [8, 8]), '14-16'); eq(X.ev[0].how, 'home');
+  const X = fight(['Brawler', 'Zombie', 'Underdog'], ['Big Unit']); put(X, [1, 1], [8, 8]); eq(again(X, [1, 1], [8, 8]), '5-16'); eq(X.ev[0].how, 'dead'); eq(again(X, [1, 1], [8, 8]), '13-16'); eq(X.ev[0].how, 'home');
   const M = fight(['Martyr', 'Brawler'], ['Big Unit']); put(M, [1, 1], [8, 8]); eq(again(M, [1, 1], [1, 1]), '8-2');
 });
-test('Dig: one for each other Burrow rat sent, and a 1 makes the total 0', () => {
-  const X = fight(['Digger', 'Sapper', 'Hoarder'], ['Big Unit']); eq(F.digsLeft(X, 0), 2); eq(F.digsLeft(fight(['Digger'], ['Big Unit']), 0), 0); eq(F.digsLeft(fight(['Berserker', 'Digger'], ['Big Unit']), 0), 0); eq(F.digsLeft(X, 1), 0);
-  let caves = 0; for (let i = 0; i < 600; i++) { const Y = fight(['Sapper', 'Hoarder'], ['Big Unit']); Y.s[0].dice.forEach(d => { d.v = 5; }); Y.s[1].dice.forEach(d => { d.v = 1; }); const v = F.dig(Y, 0); F.total(Y); eq(Y.s[0].total, v === 1 ? 0 : 10 + v); caves += v === 1; eq(F.digsLeft(Y, 0), 0); } assert(caves > 60 && caves < 150);
+test('Dig: one for each Burrow rat sent, for the whole fight, and a 1 makes the total 0', () => {
+  const X = fight(['Digger', 'Sapper', 'Hoarder'], ['Big Unit']), left = L => F.digsLeft(fight(L, ['Big Unit']), 0); eq(F.digsLeft(X, 0), 3); eq(left(['Digger']), 1); eq(left(['Digger', 'Big Unit']), 1); eq(left(['Digger', 'Diplomat']), 2); eq(left(['Berserker', 'Digger']), 0); eq(F.digsLeft(X, 1), 0);
+  put(X, [5, 5], [1, 1]); while (F.dig(X, 0) === 1) X.s[0].cave = 0; eq(F.digsLeft(X, 0), 3 - X.s[0].dug); const used = X.s[0].dug; put(X, [1, 1], [8, 8]); F.settle(X); F.face(X); F.dice(X); eq(F.digsLeft(X, 0), Math.max(0, 3 - used));
+  let caves = 0; for (let i = 0; i < 600; i++) { const Y = fight(['Sapper'], ['Big Unit']); Y.s[0].dice.forEach(d => { d.v = 5; }); Y.s[1].dice.forEach(d => { d.v = 1; }); const v = F.dig(Y, 0); F.total(Y); eq(Y.s[0].total, v === 1 ? 0 : 10 + v); caves += v === 1; eq(F.digsLeft(Y, 0), 0); } assert(caves > 60 && caves < 150);
   for (let i = 0; i < 200; i++) { const Y = fight(['Sapper', 'Loaded Dice'], ['Big Unit']); assert(F.dig(Y, 0) !== 1); }
 });
 test('Backup: with two Water rats, once a fight, +3', () => {
@@ -30,15 +31,19 @@ test('ties: rolled again unless one side wins ties', () => {
 });
 test('stealing: two, and one for each rat still standing', () => {
   const s = (a, o) => { const X = fight(a, ['Big Unit']); put(X, [99, 99], [1]); F.settle(X); return F.steal(X, Object.assign({ cheese: 9 }, o)).n; };
-  eq(s(['Brawler']), 3); eq(s(['Brawler', 'Sniper']), 4); eq(s(['Brawler', 'Sniper', 'Nip']), 5); eq(s(['Pickpocket']), 4); eq(s(['Brawler', 'Getaway Driver']), 5); eq(s(['Brawler', 'Sniper', 'Nip'], { vault: true }), 3); eq(s(['Brawler', 'Sniper', 'Nip'], { cheese: 2 }), 2);
+  eq(s(['Brawler']), 3); eq(s(['Brawler', 'Sniper']), 4); eq(s(['Brawler', 'Sniper', 'Nip']), 5); eq(s(['Pickpocket']), 4); eq(s(['Brawler', 'Getaway Driver']), 5); eq(s(['Brawler', 'Sniper', 'Nip'], { vault: true }), 4); eq(s(['Brawler', 'Sniper', 'Nip'], { cheese: 2 }), 2);
 });
 test('other abilities', () => {
-  eq(duel(['Big Unit', 'Sniper', 'Drencher'], ['Big Unit'], [4], [5]), '4-2'); eq(duel(['Big Unit'], ['Stone Wall'], [4], [1]), '4-5'); eq(duel(['Big Unit'], ['Bin Lid'], [8, 8], [1]), '10-1'); eq(duel(['Copycat', 'Small Fry'], ['Big Unit'], [1], [1]), '4-1'); eq(duel(['Berserker'], ['Big Unit'], [4], [1]), '8-1');
+  eq(duel(['Big Unit', 'Sniper', 'Drencher'], ['Big Unit'], [4], [5]), '4-2'); eq(duel(['Big Unit'], ['Stone Wall'], [4], [1]), '4-5'); eq(duel(['Big Unit'], ['Bin Lid'], [8, 8], [1]), '10-1'); eq(duel(['Copycat', 'Small Fry'], ['Big Unit'], [1], [1]), '2-1'); eq(duel(['Big Unit', 'Small Fry'], ['Berserker'], [1], [1]), '1-2'); eq(duel(['Big Unit'], ['Slugger', 'Sniper'], [4], [1]), '4-1'); eq(duel(['Berserker'], ['Big Unit'], [4], [1]), '8-1');
   const G = fight(['Growth Spurt'], ['Big Unit', 'Big Unit']); put(G, [8], [1]); eq(again(G, [8], [1]), '12-1');
   const N = fight(['Nine Lives'], ['Big Unit']); put(N, [1], [8]); eq(F.settle(N)[0].how, 'back'); F.face(N); F.dice(N); put(N, [1], [8]); eq(F.settle(N)[0].how, 'dead');
   const R = fight(['Grave Robber'], ['Big Unit', 'Ghost']); put(R, [8, 8], [1]); eq(F.settle(R)[0].rob, true);
-  const T = fight(['Big Unit'], ['Drencher', 'Blackout']); put(T, [8, 8], [1]); F.settle(T); F.face(T); F.dice(T); eq(put(T, [8, 3], [5]), '3-5');
-  assert(F.fry(['Small Fry', 'Sniper', 'Drencher'])); assert(!F.fry(['Small Fry', 'Big Unit'])); assert(!F.fry(['Small Fry']));
+  eq(duel(['Big Unit'], ['Blackout'], [6, 3], [1, 1]), '8-2'); eq(duel(['Blackout'], ['Big Unit'], [4], [8, 3]), '4-8'); eq(duel(['Big Unit'], ['Undertow'], [4, 4], [3]), '6-3');
+  const beaten = k => { const Z = fight(['Big Unit', 'Brawler'], [k, 'Slugger']); put(Z, [6, 6], [1, 1]); return Z; };
+  { const Z = beaten('Landmine'), ev = F.settle(Z); assert(!Z.s[0].line.some(x => x.k === 'Big Unit') && !Z.s[1].line.some(x => x.k === 'Landmine')); eq(ev.length, 2); }
+  { const Z = beaten('Snare'); eq(again(Z, [6, 6], [1, 1]), '10-5'); } { const Z = beaten('Ghost'); eq(again(Z, [6, 6], [1, 1]), '8-5'); }
+  for (let i = 0; i < 200; i++) { const Z = fight(['Gambler'], ['Big Unit']), S = Z.s[0]; S.call = 5; F.roll(Z, 0); F.roll(Z, 1); F.total(Z); const v = S.dice[0].v, off = Math.abs(v - 5); eq(S.total, v * (!off ? 3 : off < 3 ? 2 : 1)); }
+  assert(F.onlyD6('Copycat') && !F.onlyD6('Big Unit')); eq(F.income(['Miser', 'Doorman', 'Diplomat', 'Spy']), 4);
 });
 test('bets', () => {
   const r = Object.assign({ won: true, fled: false, gave: false, sent: [2, 2], lost: [1, 2], ties: 0, traps: 0, backup: 0, stole: 3, duels: [{ a: 5, b: 13, win: false, pa: 0, pb: 0, da: [5], db: [8, 5] }, { a: 9, b: 4, win: true, pa: 1, pb: 0, da: [9], db: [4] }, { a: 9, b: 1, win: true, pa: 1, pb: 1, da: [9], db: [1] }] }), w = t => K.CHECK[t](r);

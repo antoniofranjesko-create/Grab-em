@@ -65,7 +65,7 @@ function* run(g) {
     for (const p of g.players) { p.pile = shuffle([...p.pile, ...p.hand, ...p.lost]); p.hand = []; p.lost = []; p.free = false; for (let i = 0; i < cfg.hand; i++) { const c = p.pile.pop(); if (c) take(p, c, true); } }
     if (g.round > 1) say(g, 'Everyone shuffles their beaten rats and hand back in and draws ' + cfg.hand + '.');
     yield* fill(g, order, g.round === 1 ? 'setup' : 'round');
-    const rows = order.map(p => { const k = F.count(p.army.map(c => c.k), 'Scavengers'); p.cheese += k; g.rec.income[p.name] = (g.rec.income[p.name] || 0) + k; return { id: p.id, n: k }; });
+    const rows = order.map(p => { const k = F.income(p.army.map(c => c.k)); p.cheese += k; g.rec.income[p.name] = (g.rec.income[p.name] || 0) + k; return { id: p.id, n: k }; });
     for (const w of rows) if (w.n) say(g, byId(g, w.id).name + '’s Scavengers bring ' + cheeses(w.n) + '.');
     g.show = { n: ++g.seq, round: g.round, first: order[0].id, rows, lines: [] }; yield pause(rows.some(w => w.n) ? 2600 : 1700); g.show = null;
     g.phase = 'play'; for (const p of order) yield* turn(g, p);
@@ -138,11 +138,11 @@ function* attack(g, p, q) {
   }
 
   // both sides choose in secret, at the same time (Lighthouse: the defender sees the attackers first)
-  f.stage = 'send'; const askA = sendAsk(g, p, 0, team0, max, { doorman: max < cfg.fighters }), askD = sendAsk(g, q, 1, able, max, { doorman: max < cfg.fighters, price: Math.min(q.cheese, cfg.giveUp - (vault ? 2 : 0)) });
+  f.stage = 'send'; const askA = sendAsk(g, p, 0, team0, max, { doorman: max < cfg.fighters }), askD = sendAsk(g, q, 1, able, max, { doorman: max < cfg.fighters, price: Math.min(q.cheese, cfg.giveUp - (vault ? 1 : 0)) });
   let got = {}; if (f.scout && able.length) { got = yield [askA]; f.team = got[p.id].map(id => face(p.army.find(c => c.id === id))); Object.assign(got, yield [askD]); } else got = yield able.length ? [askA, askD] : [askA];
   const team = got[p.id].map(id => p.army.find(c => c.id === id)), D = (got[q.id] || []).map(id => q.army.find(c => c.id === id)); f.team = team.map(face); rec.send = team.map(c => c.k); rec.defend = D.map(c => c.k); R.sent = [team.length, D.length];
   const pay = (a, b, n) => { n = Math.max(0, Math.min(n, a.cheese)); a.cheese -= n; b.cheese += n; return n; };
-  const giveUp = () => { R.gave = true; R.stole = cfg.giveUp; const n = pay(q, p, cfg.giveUp - (up(q, 'Vault Keeper') ? 2 : 0)); f.result = { gave: true, chose: able.length > 0, n, why: up(q, 'Vault Keeper') ? ['Vault Keeper saves 2'] : [] }; rec.result = able.length ? 'gave up' : 'nobody could defend'; rec.stole = n; say(g, able.length ? q.name + ' gives up and loses ' + cheeses(n) + '.' : q.name + ' has nobody to defend and loses ' + cheeses(n) + '.', 'steal'); };
+  const giveUp = () => { R.gave = true; R.stole = cfg.giveUp; const n = pay(q, p, cfg.giveUp - (up(q, 'Vault Keeper') ? 1 : 0)); f.result = { gave: true, chose: able.length > 0, n, why: up(q, 'Vault Keeper') ? ['Vault Keeper saves 1'] : [] }; rec.result = able.length ? 'gave up' : 'nobody could defend'; rec.stole = n; say(g, able.length ? q.name + ' gives up and loses ' + cheeses(n) + '.' : q.name + ' has nobody to defend and loses ' + cheeses(n) + '.', 'steal'); };
   const burrow = []; let more = false;
 
   if (!D.length) { f.stage = 'end'; giveUp(); } else {
@@ -153,15 +153,16 @@ function* attack(g, p, q) {
     const dug = F.tunnel(X); if (dug) { f.met[dug.id] = true; f.gone[1].push({ id: dug.id, k: dug.k, how: 'home' }); note('Tunneller digs past ' + dug.k + '.'); yield pause(1200); }
 
     const out = function* (ev) {
-      for (const { z, r, how, why, rob, ghost } of ev) {
+      for (const { z, r, how, why, rob, curse } of ev) {
         const w = z ? q : p, c = card[r.id]; if (how === 'back') { note((why === 'Medic' ? 'Medic saves ' + r.k : 'Nine Lives has another go') + ': it goes to the back of the line.'); continue; } f.gone[z].push({ id: r.id, k: r.k, how }); if (z) rec.lostD++; else rec.lostA++;
-        if (how === 'home') { note(r.k + ' goes back to ' + w.name + '’s army.'); if (ghost) note('Ghost haunts the winner: −4 for the rest of this fight.'); continue; }
-        leave(w, c); const to = rob ? (z ? p : q) : w; to.lost.push(c); say(g, w.name + '’s ' + r.k + ' is beaten' + (why === 'Kamikaze' ? ' after its duel' : '') + '.'); if (rob) note('Grave Robber keeps ' + r.k + ' for ' + to.name + '.'); if (ghost) note('Ghost haunts the winner: −4 for the rest of this fight.');
+        if (how === 'home') { note(r.k + ' goes back to ' + w.name + '’s army.'); if (curse) note(r.k + '’s revenge: −' + curse + ' to the winner’s total for the rest of this fight.'); continue; }
+        leave(w, c); const to = rob ? (z ? p : q) : w; to.lost.push(c); say(g, w.name + '’s ' + r.k + ' is beaten' + (why === 'Kamikaze' ? ' after its duel' : why === 'Landmine' ? ' by the Landmine' : '') + '.'); if (rob) note('Grave Robber keeps ' + r.k + ' for ' + to.name + '.'); if (curse) note(r.k + '’s revenge: −' + curse + ' to the winner’s total for the rest of this fight.');
+        if (RAT[r.k].pay) { const o = z ? p : q, n = pay(o, w, RAT[r.k].pay); if (n) note(r.k + ': ' + o.name + ' pays ' + w.name + ' ' + cheeses(n) + '.'); }
         if (r.k === 'Big Burrow') burrow.push(w);
       }
       const asks = []; for (const z of new Set(ev.filter(e => e.how !== 'back').map(e => e.z))) {        // Backup
         const w = z ? q : p, S0 = X.s[z], home = w.army.filter(c => !card[c.id] && (z ? RAT[c.k].def : RAT[c.k].atk)[0] > 0 && (z || c.k !== 'Kingslayer' || team0.includes(c)));
-        if (F.backupReady(S0, home)) asks.push(choose(w, 'backup', 'Backup: send another rat?', home.map(face), { min: 0, skip: 'Not now', note: 'It joins at the back of your line with +' + cfg.bonus + '. Once a fight.' }));
+        if (F.backupReady(S0, home)) asks.push(choose(w, 'backup', 'Backup: send another rat?', home.map(face), { min: 0, skip: 'Not now', note: 'It joins at the back of your line, with +' + cfg.bonus + ' to its total. Once a fight.' }));
       }
       if (asks.length) { const r = yield asks; for (const a of asks) { const id = r[a.who][0]; if (!id) continue; const w = byId(g, a.who), z = w === q ? 1 : 0, c = w.army.find(x => x.id === id); card[id] = c; F.join(X.s[z], c); R.backup++; note('Backup! ' + c.k + ' joins ' + w.name + '’s line.'); yield pause(900); } }
     };
@@ -172,14 +173,14 @@ function* attack(g, p, q) {
       if (f.duel > 1) yield pause(hot ? 1500 : 500);
       if (boom) { R.duels.push({ blast: true, pa: a.pos, pb: b.pos }); yield* out(F.settle(X, true)); yield pause(1500); continue; }
       F.dice(X); f.stage = 'calls';
-      const asks = [], later = []; for (const [w, Z] of [[p, A], [q, B]]) if (Z.line[0].k === 'Gambler' && Z.dice.length) { asks.push(number(w, 'gambler', 'Gambler: call its number', 1, Z.dice[0].f, 'If its D' + Z.dice[0].f + ' lands within 1 of this, its total doubles. Exactly right, it triples.')); later.push(r => { Z.call = r[w.id]; note('Gambler calls ' + Z.call + '.'); }); }
+      const asks = [], later = []; for (const [w, Z] of [[p, A], [q, B]]) if (Z.line[0].k === 'Gambler' && Z.dice.length) { asks.push(number(w, 'gambler', 'Gambler: call its number', 1, Z.dice[0].f, 'If its D' + Z.dice[0].f + ' lands within 2 of this, its total doubles. Exactly right, it triples.')); later.push(r => { Z.call = r[w.id]; note('Gambler calls ' + Z.call + '.'); }); }
       if (asks.length) { const r = yield asks; for (const fn of later) fn(r); }
-      if (b.k === 'Mind Reader') { const hi = A.dice.reduce((x, d) => x + d.f, 0) + 8; B.guess = (yield [number(q, 'mind', 'Mind Reader: guess the enemy’s total', 0, hi, 'If you are within 2, it is halved. Count bonuses too.')])[q.id]; note('Mind Reader guesses ' + B.guess + '.'); }
+      if (b.k === 'Mind Reader') { const hi = A.dice.reduce((x, d) => x + d.f, 0) + 8; B.guess = (yield [number(q, 'mind', 'Mind Reader: guess the enemy’s total', 0, hi, 'If you are within 1, it is halved. Count bonuses too.')])[q.id]; note('Mind Reader guesses ' + B.guess + '.'); }
 
       for (let tries = 0; ; tries++) {
         f.stage = 'roll'; const who = [p, q], toss = z => ({ who: who[z].id, type: 'roll', side: z, secs: cfg.rollSeconds, check: () => true, now() { F.roll(X, z); f.roll[z] = true; } });
         const d0 = F.digsLeft(X, 0), d1 = F.digsLeft(X, 1);
-        const digging = function* (z) { while (F.digsLeft(X, z)) { const sum = X.s[z].dice.reduce((x, d) => x + d.v, 0), n = F.digsLeft(X, z); f.stage = 'dig'; const go = (yield [yesNo(who[z], 'dig', 'Dig deeper?', 'Dig', 'Stop at ' + sum, 'Your dice show ' + sum + '. Add another D6, but a 1 makes your total 0. ' + (n > 1 ? 'You can dig ' + n + ' times.' : ''))])[who[z].id]; if (!go) break; const v = F.dig(X, z); note(X.s[z].cave ? 'Dug up a 1! ' + X.s[z].line[0].k + '’s total is 0.' : X.s[z].line[0].k + ' digs up ' + v + '.'); yield pause(1100); } };
+        const digging = function* (z) { while (F.digsLeft(X, z)) { const sum = X.s[z].dice.reduce((x, d) => x + d.v, 0), n = F.digsLeft(X, z); f.stage = 'dig'; const go = (yield [yesNo(who[z], 'dig', 'Dig deeper?', 'Dig', 'Stop at ' + sum, 'Your dice show ' + sum + '. You may add another D6, but a 1 makes your total 0. ' + (n > 1 ? 'You have ' + n + ' digs left for this fight.' : 'It is your last dig in this fight.'))])[who[z].id]; if (!go) break; const v = F.dig(X, z); note(X.s[z].cave ? 'Dug up a 1! ' + X.s[z].line[0].k + '’s total is 0.' : X.s[z].line[0].k + ' digs up ' + v + '.'); yield pause(1100); } };
         if (d0 || d1) { const L = d0 ? [0, 1] : [1, 0]; for (const z of L) { f.stage = 'roll'; yield [toss(z)]; yield pause(800); yield* digging(z); } } else { yield [toss(0), toss(1)]; yield pause(900); }
         f.stage = 'change'; const L = [[p, A, 0], [q, B, 1]].filter(([, Z]) => RAT[Z.line[0].k].flip && F.own(Z).length);
         if (L.length) { const r = yield L.map(([w, Z]) => choose(w, 'flip', Z.line[0].k + ': turn a die over?', F.own(Z).map(d => ({ id: d.id, f: d.f, v: d.v })), { min: 0, kind: 'die', skip: 'Leave it', note: 'A die becomes its opposite side: 1 becomes the highest number.' })); let any = false; for (const [w, Z, z] of L) { const id = r[w.id][0]; if (id) { F.flip(X, z, id); any = true; note(Z.line[0].k + ' turns it over: now ' + Z.dice.find(d => d.id === id).v + '.'); } } if (any) yield pause(800); }
@@ -190,7 +191,7 @@ function* attack(g, p, q) {
       F.note(R, X); say(g, (X.win ? p.name + '’s ' + a.k + ' beats ' + b.k : q.name + '’s ' + b.k + ' beats ' + a.k) + ', ' + Math.max(A.total, B.total) + ' to ' + Math.min(A.total, B.total) + '.', 'duel');
       yield pause(1500); yield* out(F.settle(X)); yield pause(600);
       if (A.line.length && B.line.length) {        // either side may stop here
-        f.stage = 'rest'; f.pair = f.shown = null; for (const Z of X.s) Z.dice = null; const n = Math.min(q.cheese, cfg.giveUp - (B.home.includes('Vault Keeper') ? 2 : 0));
+        f.stage = 'rest'; f.pair = f.shown = null; for (const Z of X.s) Z.dice = null; const n = Math.min(q.cheese, cfg.giveUp - (B.home.includes('Vault Keeper') ? 1 : 0));
         const r = yield [yesNo(p, 'retreat', 'Fight on?', 'Fight on', 'Go home', 'You have ' + COUNT[A.line.length] + ' left against ' + COUNT[B.line.length] + '. If you go home, your rats are safe but you steal nothing.'), yesNo(q, 'giveup', 'Fight on?', 'Fight on', 'Give up ' + n + ' cheese', 'You have ' + COUNT[B.line.length] + ' left against ' + COUNT[A.line.length] + '. If you give up, your rats are safe.')];
         if (!r[p.id]) { R.fled = true; say(g, p.name + '’s rats go home.'); break; } if (!r[q.id]) { R.gave = true; break; }
       }

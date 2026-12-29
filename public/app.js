@@ -46,12 +46,12 @@ function home() {
   const n = ui.name0 != null ? ui.name0 : (ui.name0 = mem.get('ge_name') || ''), join = linkCode && !ui.nolink;
   put('app', '<main class="home"><div class="hero"><img src="/art/' + (join ? 'cheese' : 'big-unit') + '.webp" alt=""><h1>Grab ’Em by<br>the Whisker</h1></div><div class="in"><p class="dim">Build a rat army, roll dice, steal cheese.</p><label class="field">Your name<input id="name" maxlength="12" autocomplete="nickname" value="' + n.replace(/"/g, '') + '"></label>' +
     (join ? btn('join', 'Join table ' + linkCode, 'go', 'data-code="' + linkCode + '"') + '<button class="link" data-act="nolink">Start something else instead</button>' :
-      modePick(pickMode, 'pickmode') + btn('create', 'Start a table with friends', 'go') + btn('solo', 'Play against the computer') + '<div class="row"><label class="field">Table code<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>' + btn('join', 'Join', 'low') + '</div>') +
+      modePick(pickMode, 'pickmode') + btn('create', 'Start a table with friends', 'go') + btn('solo', 'Play against the computer') + '<div class="row"><label class="field">Table code<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>' + btn('join', 'Join', 'low') + '</div>' + btn('screen', 'Use this as the shared screen', 'low')) +
     '<button class="link" data-act="tut">How to play</button></div></main>');
 }
 function lobby() {
   const full = room.players.length >= room.max, few = room.players.length < room.min, host = room.host === room.you;
-  put('app', '<main class="home"><div class="in" style="padding-top:max(26px,env(safe-area-inset-top))"><p>Your table code</p><div class="code">' + room.code + '</div><div class="btns">' + btn('share', 'Send the link', 'go') + '</div>' + modePick(room.mode, 'roommode') + '<h2 style="font-size:26px;margin-top:10px">At the table</h2><ul class="seats">' +
+  put('app', '<main class="home"><div class="in" style="padding-top:max(26px,env(safe-area-inset-top))"><p>Your table code</p><div class="code">' + room.code + '</div><div class="btns">' + btn('share', 'Send the link', 'go') + '</div>' + modePick(room.mode, 'roommode') + '' + (room.mode === 'clans' ? '<p class="sharep">' + (room.screens ? '<b>Shared screen connected.</b>' : '<b>Shared screen (optional).</b> On a TV, tablet or laptop everyone can see, open ' + location.host + '/tv and type ' + room.code + '.') + '</p>' : '') + '<h2 style="font-size:26px;margin-top:10px">At the table</h2><ul class="seats">' +
     room.players.map(p => '<li><span>' + p.name + (p.id === room.you ? ' (you)' : '') + (p.bot ? ' <span class="dim small">computer</span>' : p.online ? '' : ' <span class="dim small">offline</span>') + '</span>' + (p.bot ? '<button class="link" data-act="removeBot" data-id="' + p.id + '">Remove</button>' : '') + '</li>').join('') + '</ul>' +
     (full ? '' : btn('addBot', 'Add a computer player', 'low')) + btn('start', few ? 'Needs ' + room.min + ' players' : 'Start the game', 'go', few ? 'disabled' : '') + (host || few ? '' : '<p class="dim small">Anyone at the table can start.</p>') +
     '<p class="dim small">Best with 4 or 5 players. Games are saved for playtesting: the moves, the timings and the name you type.</p><div style="display:flex;justify-content:space-between"><button class="link" data-act="tut">How to play</button><button class="link" data-act="leave">Leave</button></div></div></main>');
@@ -69,11 +69,15 @@ function rivalRow(p) {
   return '<div class="rival' + (st.turn === p.id ? ' now' : '') + (can ? ' can' : '') + (ui.target === p.id && atk ? ' on' : '') + (atk && block ? ' cant' : '') + '"' + (can ? ' data-act="target" data-id="' + p.id + '" role="button" tabindex="0"' : '') + '><div class="who"><span class="n">' + p.name + '</span><span class="ch" aria-label="' + cheese(p.cheese) + '">' + wedge + p.cheese + '</span><span class="h">' + (atk && block ? block : p.hand + ' in hand') + '</span>' + tags(p) + (p.online ? '' : '<button class="link small" data-act="botify" data-id="' + p.id + '">Offline: let the computer play</button>') + '</div><div class="army">' + p.army.map(c => tile(c, atk ? null : 'read')).join('').replace(/ disabled/g, atk ? ' tabindex="-1" style="pointer-events:none"' : '') + '</div></div>';
 }
 const tags = p => (gang && p.free && p.id === st.you ? '<span class="tagr">Next rat free</span>' : '') + (p.grudge ? '<span class="tagr">+' + (p.grudge > 1 ? p.grudge : '') + 'D6 defending</span>' : '') + (p.siesta ? '<span class="tagr z">Siesta</span>' : '');
+function meUI(atk) {
+  const m = me(), army = m.army.map(c => { const cant = atk && !RAT[c.k].atk[0]; return tile(c, cant ? null : atk ? 'sel' : 'read', { on: atk && place(c.id), no: cant }); }).join('');
+  return '<section class="me"><div class="mehead"><span class="n">' + m.name + '</span><span class="ch" aria-label="' + cheese(m.cheese) + '">' + wedge + m.cheese + '</span>' + tags(m) + (m.army.length > 5 ? '<span class="dim small" style="margin-left:auto">' + m.army.length + ' rats</span>' : '') + '</div><div class="meg"><div style="min-width:0"><div class="army' + (m.army.length > 5 ? ' lots' : '') + '" data-keep="army">' + (army || '<p class="dim">No rats in your army</p>') + '</div></div><div><div class="lbl"><span>Your hand</span><span>' + st.hand.length + (st.hand.length === 1 ? ' card' : ' cards') + (gang ? ', ' + st.pile.length + ' in your pile, ' + st.lost.length + ' beaten' : '') + '</span></div><div class="hand" data-keep="hand">' + st.hand.map(c => tile(c, 'hand', { tag: c.isNew ? 'New' : '', no: atk })).join('') + '</div></div></div></section>';
+}
 function table() {
+  if (mini()) return miniTable();
   const m = me(), i = st.players.indexOf(m), rivals = st.players.map((_, k) => st.players[(i + k) % st.players.length]).slice(1), atk = ui.mode === 'attack' && myTurn() && !gang, last = feed.length ? feed[feed.length - 1].text : '';
-  const army = m.army.map(c => { const cant = atk && !RAT[c.k].atk[0]; return tile(c, cant ? null : atk ? 'sel' : 'read', { on: atk && place(c.id), no: cant }); }).join('');
   put('app', '<div class="table"><header class="topbar">' + (gang ? cTop() : '<b>First to ' + st.goal + ' cheese</b>' + (st.mods.length ? '<span class="tagr z">' + st.mods.join(', ') + '</span>' : '') + '<span class="dim small">Deck ' + st.deck + '</span>') + '<button class="link" data-act="menu">Menu</button></header><div class="clock"><i></i></div><div class="mid" data-keep="mid"><div class="rivals r' + rivals.length + '">' + rivals.map(rivalRow).join('') + '</div></div>' +
-    '<button class="news" data-act="log" aria-label="Open the game log"><span>' + last + '</span><u>Log</u></button><section class="me"><div class="mehead"><span class="n">' + m.name + '</span><span class="ch" aria-label="' + cheese(m.cheese) + '">' + wedge + m.cheese + '</span>' + tags(m) + (m.army.length > 5 ? '<span class="dim small" style="margin-left:auto">' + m.army.length + ' rats</span>' : '') + '</div><div class="meg"><div style="min-width:0"><div class="army' + (m.army.length > 5 ? ' lots' : '') + '" data-keep="army">' + (army || '<p class="dim">No rats in your army</p>') + '</div></div><div><div class="lbl"><span>Your hand</span><span>' + st.hand.length + ' cards' + (gang ? ', ' + st.pile.length + ' in your pile, ' + st.lost.length + ' beaten' : '') + '</span></div><div class="hand" data-keep="hand">' + st.hand.map(c => tile(c, 'hand', { tag: c.isNew ? 'New' : '', no: atk })).join('') + '</div></div></div></section>' + actions() + '</div>');
+    '<button class="news" data-act="log" aria-label="Open the game log"><span>' + last + '</span><u>Log</u></button>' + meUI(atk) + actions() + '</div>');
 }
 function actions() {
   if (!myTurn()) { const w = st.waiting.filter(x => x !== st.you).map(x => P(x).name); return '<div class="act wait"><p>' + (st.phase === 'setup' ? 'Waiting for ' + andList(w) + ' to choose rats.' : gang && !st.turn ? 'One moment.' : st.turn === st.you ? 'Your turn. One moment.' : P(st.turn).name + '’s turn.') + '</p>' + (st.change ? '<div class="btns">' + btn('change', 'Change my rats', 'low') + '</div>' : '') + '</div>'; }
@@ -200,7 +204,8 @@ function tutUI() { const TUT = tutList(), p = TUT[tut.i], last = tut.i === TUT.l
 
 // ---------- putting it on screen ----------
 function render() {
-  useCards(st ? st.mode : room ? room.mode : pickMode);
+  useCards(isScreen ? 'clans' : st ? st.mode : room ? room.mode : pickMode);
+  if (isScreen) { tvRender(); clock(); return tumble(); }
   if (!room) { home(); for (const x of ['fight', 'show', 'ask', 'detail']) put(x, '', false); }
   else if (!st) { lobby(); for (const x of ['fight', 'show', 'ask', 'detail']) put(x, '', false); }
   else {
@@ -210,19 +215,21 @@ function render() {
     const d = ui.open || ui.log || ui.menu || ui.pile || ui.clans || ui.betlist ? detailUI() : null; put('detail', d || '', !!d);
   }
   if (tut) useCards(tut.mode); put('tut', tut ? tutUI() : '', !!tut); useCards(st ? st.mode : room ? room.mode : pickMode); clock();
-  const busy = Object.values(rolls).some(t => Date.now() < t); if (busy) { clearTimeout(render.t); render.t = setTimeout(render, 90); }
+  tumble();
 }
+function tumble() { if (Object.values(rolls).some(t => Date.now() < t)) { clearTimeout(render.t); render.t = setTimeout(render, 90); } }
 function clock() { const mineNow = st && st.ask, left = ends ? Math.max(0, ends - Date.now()) : 0; for (const i of document.querySelectorAll('.clock i')) { i.style.width = ends && span ? Math.min(100, 100 * left / span) + '%' : '0'; i.parentNode.classList.toggle('hurry', !!(mineNow && ends && left < 10000)); } }
-setInterval(clock, 250);
+setInterval(clock, 250); document.addEventListener('fullscreenchange', () => render());
 
 // ---------- talking to the server ----------
-sock.on('connect', () => { const c = mem.get('ge_room'); if (c) sock.emit('rejoin', { code: c, token }); });
+sock.on('connect', () => { if (isScreen) return screenCode.length === 4 && sock.emit('screen', { code: screenCode }); const c = mem.get('ge_room'); if (c) sock.emit('rejoin', { code: c, token }); });
 sock.on('rejoinFail', () => { mem.set('ge_room', null); room = st = null; render(); });
-sock.on('room', r => { const fresh1 = !room; room = r; joining = false; mem.set('ge_room', r.code); if (!r.started && r.mode === 'clans' && (fresh1 || !tut) && !mem.get('ge_tut2')) { tut = { i: 0, n: 0, mode: 'clans' }; mem.set('ge_tut2', '1'); } if (!r.started) { st = null; feed = []; ui = fresh(); } if (location.search) history.replaceState(null, '', '/'); render(); });
+sock.on('screenEnd', m => { tvGone = m; room = st = null; render(); });
+sock.on('room', r => { if (isScreen) { room = r; if (!r.started) { st = tvBase = tvGain = null; feed = []; } awake(); return render(); } const fresh1 = !room; room = r; joining = false; mem.set('ge_room', r.code); if (!r.started && r.mode === 'clans' && (fresh1 || !tut) && !mem.get('ge_tut2')) { tut = { i: 0, n: 0, mode: 'clans' }; mem.set('ge_tut2', '1'); } if (!r.started) { st = null; feed = []; ui = fresh(); } if (location.search) history.replaceState(null, '', '/'); render(); });
 sock.on('state', s => {
   if (s.feedAt === 0) feed = []; feed = feed.concat(s.feed); if (feed.length > 400) feed = feed.slice(-400);
-  const old = st; st = s; ends = s.left == null ? null : Date.now() + s.left; span = s.total;
-  const id = s.ask ? s.ask.id : null; if (id !== ui.ask) { const keep = { open: ui.open, log: ui.log, menu: ui.menu, pile: ui.pile, clans: ui.clans, betlist: ui.betlist }; ui = fresh(); ui.ask = id; if (s.ask && Array.isArray(s.ask.prev)) ui.sel = s.ask.prev.slice(); Object.assign(ui, keep); if (s.ask && s.ask.type !== 'turn') { ui.open = null; ui.log = ui.menu = ui.pile = ui.clans = ui.betlist = false; } if (ui.open && ui.open.where === 'hand' && !s.hand.some(c => c.id === ui.open.id)) ui.open = null; if (s.ask && navigator.vibrate && (!old || !old.ask)) try { navigator.vibrate(40); } catch (e) { /* not allowed */ } }
+  const old = st; st = s; awake(); if (isScreen) tvState(old, s); ends = s.left == null ? null : Date.now() + s.left; span = s.total;
+  const id = s.ask ? s.ask.id : null; if (id !== ui.ask) { const keep = { open: ui.open, log: ui.log, menu: ui.menu, pile: ui.pile, clans: ui.clans, betlist: ui.betlist }; ui = fresh(); ui.ask = id; if (s.ask && Array.isArray(s.ask.prev)) ui.sel = s.ask.prev.slice(); Object.assign(ui, keep); if (s.ask && s.ask.type !== 'turn') { ui.open = null; ui.log = ui.menu = ui.pile = ui.clans = ui.betlist = false; } if (ui.open && ui.open.where === 'hand' && !s.hand.some(c => c.id === ui.open.id)) ui.open = null; if (s.ask && navigator.vibrate && (!old || !old.ask)) try { navigator.vibrate(mini() ? [90, 60, 90] : 40); } catch (e) { /* not allowed */ } }
   if (s.phase === 'over') { ui.menu = ui.log = ui.pile = false; ui.open = null; } render();
 });
 sock.on('oops', m => { joining = false; toast(m); });
@@ -245,6 +252,8 @@ const act = {
   buy: () => send({ do: 'buy' }), attack2: () => send({ do: 'attack', target: ui.target }), betpick: d => { ui.num = ui.num === +d.id ? null : +d.id; }, bet: () => send(ui.num), nobet: () => send(-1), clans: () => { shut(); ui.clans = true; }, betlist: () => { shut(); ui.betlist = true; },
   join: d => { const c = d.code || $('code').value.trim().toUpperCase(); if (c.length !== 4) return toast('Type the 4-letter table code.'); enter('join', { code: c }); }, nolink: () => { ui.nolink = true; ui.name0 = null; },
   addBot: () => sock.emit('addBot'), removeBot: d => sock.emit('removeBot', { id: d.id }), start: () => sock.emit('start'), again: () => sock.emit('again'), botify: d => sock.emit('botify', { id: d.id }),
+  screen: () => { const c = $('code').value.trim().toUpperCase(); if (isScreen && c.length !== 4) return toast('Type the 4-letter table code.'); location.href = '/?screen=' + (c.length === 4 ? c : ''); }, fullscreen: () => { document.documentElement.requestFullscreen().catch(() => {}); },
+  fullview: () => { mem.set('ge_full', mini() ? st.code : null); },
   leave: () => { if (st && st.phase !== 'over' && !confirm('Leave the game? A computer player will take over.')) return; sock.emit('leave'); },
   share: async () => { const url = location.origin + '/?table=' + room.code; try { if (navigator.share) await navigator.share({ title: 'Grab ’Em by the Whisker', text: 'Come and steal my cheese. Table ' + room.code, url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } } catch (e) { if (e.name !== 'AbortError') prompt('Copy this link:', url); } },
   read: d => { if (!d.k) return; shut(); ui.open = { k: d.k, id: d.id, where: 'army' }; }, hand: d => { if (ui.mode) return; ui.open = { k: d.k, id: d.id, where: 'hand' }; }, close: shut, log: () => { shut(); ui.log = true; }, menu: () => { shut(); ui.menu = true; }, pile: () => { shut(); ui.pile = true; },
@@ -258,7 +267,7 @@ const act = {
   tutroll: tutRoll,
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) { if (!b && ui.open && st && !e.target.closest('.sheet')) { shut(); render(); } return; } act[b.dataset.act](b.dataset); render(); const l = $('log'); if (l && b.dataset.act === 'log') l.scrollTop = l.scrollHeight; });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && (ui.open || ui.log || ui.menu || ui.pile || ui.clans || ui.betlist)) { shut(); render(); } if (e.key === 'Escape' && tut) { act.tutend(); render(); } if (e.target.matches && e.target.matches('.rival.can') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act.target(e.target.dataset); render(); } if (e.key === 'Enter' && e.target.id === 'code') { act.join({}); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && (ui.open || ui.log || ui.menu || ui.pile || ui.clans || ui.betlist)) { shut(); render(); } if (e.key === 'Escape' && tut) { act.tutend(); render(); } if (e.target.matches && e.target.matches('.rival.can') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act.target(e.target.dataset); render(); } if (e.key === 'Enter' && e.target.id === 'code') { isScreen ? act.screen() : act.join({}); } });
 document.addEventListener('input', e => { if (e.target.id === 'name') mem.set('ge_name', e.target.value.trim() || null); if (e.target.id === 'gr') { ui.num = +e.target.value; $('gv').textContent = ui.num; const b = document.querySelector('[data-act="number"]'); if (b) b.textContent = 'Guess ' + ui.num; } });
 let x0 = null; $('tut').addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true }); $('tut').addEventListener('touchend', e => { if (x0 == null || !tut) return; const d = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(d) < 60) return; if (d < 0 && tut.i < tutList().length - 1) tut.i++; else if (d > 0 && tut.i) tut.i--; else return; render(); });
 if (!mem.get(pickMode === 'clans' ? 'ge_tut2' : 'ge_tut') && !mem.get('ge_room')) tut = { i: 0, n: 0, mode: pickMode };
