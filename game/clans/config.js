@@ -3,7 +3,7 @@
 module.exports = {
   minPlayers: 3, maxPlayers: 8,
   rounds: { 3: 6, 4: 5, 5: 4, 6: 3, 7: 3, 8: 2 },
-  startCheese: { 3: 15 }, startUsual: 12, lastExtra: 1,       // the last player starts with one cheese more
+  startCheese: { 3: 15 }, startUsual: 12, lastExtra: 0,       // extra cheese for the last player: seats are even without it
   deal: { 7: 8, 8: 8 }, dealUsual: 9,                         // the cards that are yours from the start
   hand: 6,                  // cards drawn from your own pile each round
   free: 3,                  // your army is filled up to this many rats for free

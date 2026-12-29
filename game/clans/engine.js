@@ -58,7 +58,7 @@ function* arrive(g, p, c) {
 
 // ---------- the game ----------
 function* run(g) {
-  const n = g.players.length; say(g, 'Everyone has ' + cheeses(g.players[0].cheese) + '. ' + g.players[n - 1].name + ' plays last and has one more. After ' + g.rounds + ' rounds, the most cheese wins.');
+  const n = g.players.length; say(g, 'Everyone has ' + cheeses(g.players[0].cheese) + '. ' + (cfg.lastExtra ? g.players[n - 1].name + ' plays last and has ' + cfg.lastExtra + ' more. ' : '') + 'After ' + g.rounds + ' rounds, the most cheese wins.');
   for (g.round = 1; g.round <= g.rounds; g.round++) {
     g.phase = 'setup'; g.t = null; g.turn = null; const order = from(g, g.players[(g.round - 1) % n]); g.first = order[0].id;
     say(g, 'Round ' + g.round + ' of ' + g.rounds + '.', 'turn');

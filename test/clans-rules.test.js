@@ -57,9 +57,9 @@ const until = (g, f, choose) => { let i = 0; while (!f(g)) { step(g, choose); as
 const mine = g => g.asks[0] && g.asks[0].type === 'turn' && !g.asks[0].done;
 const give = (p, army, hand) => { p.free = false; p.army = army.map(rat); p.hand = (hand || []).map(rat); };
 
-test('the start: 12 cheese, one more for the last player, nine cards each, three rats free', () => {
-  const g = setup(4), P = g.players; eq(P.map(p => p.cheese).join(), '12,12,12,13'); eq(g.deck.length, 80 - 36); eq(P[0].hand.length, 6); eq(P[0].pile.length, 3); eq(g.asks.length, 4); eq(g.asks[0].n, 3); eq(setup(3).players[0].cheese, 15); eq(setup(8).players[0].hand.length + setup(8).players[0].pile.length, 8); eq(setup(8).rounds, 2);
-  until(g, mine, a => (a.why === 'plus' ? [] : undefined)); eq(g.phase, 'play'); for (const p of P) { assert(p.army.length >= 3); const c = 12 + (p === P[3] ? 1 : 0) + F.count(p.army.map(x => x.k), 'Scavengers'); eq(p.cheese, c); }
+test('the start: 12 cheese, nine cards each, three rats free', () => {
+  const g = setup(4), P = g.players; eq(P.map(p => p.cheese).join(), '12,12,12,12'); eq(g.deck.length, 80 - 36); eq(P[0].hand.length, 6); eq(P[0].pile.length, 3); eq(g.asks.length, 4); eq(g.asks[0].n, 3); eq(setup(3).players[0].cheese, 15); eq(setup(8).players[0].hand.length + setup(8).players[0].pile.length, 8); eq(setup(8).rounds, 2);
+  until(g, mine, a => (a.why === 'plus' ? [] : undefined)); eq(g.phase, 'play'); for (const p of P) { assert(p.army.length >= 3); const c = 12 + F.income(p.army.map(x => x.k)); eq(p.cheese, c); }
 });
 test('extra rats and new cards cost 1 cheese, six rats at most, and both can be paid only before attacking', () => {
   const g = setup(4); until(g, mine); const p = E.byId(g, g.turn); give(p, ['Big Unit', 'Brawler', 'Sniper'], ['Drencher', 'Big Unit', 'Drill Sergeant', 'Bouncer']); p.cheese = 5; const id = k => p.hand.find(c => c.k === k).id, act = a => E.answer(g, p.id, a);
