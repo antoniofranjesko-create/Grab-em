@@ -40,6 +40,8 @@ test('other abilities', () => {
   const R = fight(['Grave Robber'], ['Big Unit', 'Ghost']); put(R, [8, 8], [1]); eq(F.settle(R)[0].rob, true);
   eq(duel(['Big Unit'], ['Blackout'], [6, 3], [1, 1]), '8-2'); eq(duel(['Blackout'], ['Big Unit'], [4], [8, 3]), '4-8'); eq(duel(['Big Unit'], ['Undertow'], [4, 4], [3]), '6-3');
   const beaten = k => { const Z = fight(['Big Unit', 'Brawler'], [k, 'Slugger']); put(Z, [6, 6], [1, 1]); return Z; };
+  for (const [v, low] of [[[2, 3], true], [[3, 3], false]]) { const Z = fight(['Big Unit', 'Brawler'], ['Landmine', 'Slugger']); put(Z, [6, 6], v); F.settle(Z); eq(Z.s[0].line.some(x => x.k === 'Big Unit'), !low); assert(!Z.s[1].line.some(x => x.k === 'Landmine')); }
+  { const Z = fight(['Landmine', 'Slugger'], ['Big Unit', 'Brawler']); put(Z, [1], [6, 6]); F.settle(Z); assert(Z.s[1].line.some(x => x.k === 'Big Unit')); }
   { const Z = beaten('Landmine'), ev = F.settle(Z); assert(!Z.s[0].line.some(x => x.k === 'Big Unit') && !Z.s[1].line.some(x => x.k === 'Landmine')); eq(ev.length, 2); }
   { const Z = beaten('Snare'); eq(again(Z, [6, 6], [1, 1]), '10-5'); } { const Z = beaten('Ghost'); eq(again(Z, [6, 6], [1, 1]), '8-5'); }
   for (let i = 0; i < 200; i++) { const Z = fight(['Gambler'], ['Big Unit']), S = Z.s[0]; S.call = 5; F.roll(Z, 0); F.roll(Z, 1); F.total(Z); const v = S.dice[0].v, off = Math.abs(v - 5); eq(S.total, v * (!off ? 3 : off < 3 ? 2 : 1)); }

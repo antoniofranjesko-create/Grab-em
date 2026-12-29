@@ -2,7 +2,7 @@
 // atk and def are [number of dice, sides]. a and d are what a rat is worth to computer players, attacking and defending.
 // The other fields switch abilities on: two = counts twice for its clan, spoil = what the enemy loses while it waits (raid: only when attacking), ties = wins ties (1 attacking, 2 defending, 3 both),
 // home = goes back to the army when beaten, low = re-rolls its 1s and 2s, drag = what the enemy loses when this rat defends, lid = enemy dice count as 5 at most (2 defending, 3 always),
-// curse = what the rat that beat it loses, boom = takes the winner with it, pay = cheese when beaten, flip, fire, grab, plus, draw. `trap` still works in the code but no rat uses it: Koko took traps out on 29 Dec.
+// curse = what the rat that beat it loses, boom = when defending and beaten with a die of this number or less, takes the winner with it, pay = cheese when beaten, flip, fire, grab, plus, draw. `trap` still works in the code but no rat uses it: Koko took traps out on 29 Dec.
 (function (root) {
 const clans = {
   Water: { name: 'Backup', short: 'Backup.', text: 'With 2 Water rats in your army, a rat from home replaces a beaten one. +3 to its total.', long: 'If you have 2 Water rats in your army when the fight starts: once a fight, when one of your rats is beaten, another rat from home may join at the back of the line. It gets +3 to its total. It can be any rat.' },
@@ -51,7 +51,7 @@ const rats = {
   "Big Burrow": {"clan":"Burrow","atk":[2,8],"def":[2,6],"mech":1,"when":"Beaten.","text":"Put a rat from your hand into your army.","art":"big-burrow","a":33,"d":-3},
   "Shrinker": {"clan":"Burrow","atk":[1,6],"def":[1,8],"mech":1,"when":"Defending.","text":"Whatever the enemy’s dice, it rolls just one D6.","art":"shrinker","a":-72,"d":58},
   "Sapper": {"clan":"Burrow","atk":[2,8],"def":[2,6],"mech":1,"when":"","text":"Nothing fancy. It just digs.","art":"sapper","a":32,"d":4},
-  "Landmine": {"clan":"Burrow","atk":[1,6],"def":[1,6],"mech":0,"when":"Beaten.","text":"The rat that beat it is beaten too.","art":"landmine","a":-26,"d":33,"boom":1},
+  "Landmine": {"clan":"Burrow","atk":[1,8],"def":[2,6],"mech":0,"when":"Defending.","text":"Beaten with a 1 or 2 on its dice? The rat that beat it is beaten too.","art":"landmine","a":-81,"d":50,"boom":2},
   "Cheese Trap": {"clan":"Burrow","atk":[1,6],"def":[1,8],"mech":1,"when":"Beaten.","text":"Take 1 cheese from the other player.","art":"cheese-trap","a":-7,"d":17,"pay":1},
   "Hoarder": {"clan":"Burrow","atk":[2,6],"def":[2,6],"mech":1,"when":"When played.","text":"Draw two cards from your pile.","art":"hoarder","a":-14,"d":1,"draw":2},
   "Blackout": {"clan":"Burrow","atk":[1,8],"def":[2,6],"mech":1,"when":"Fighting.","text":"The enemy’s dice count as 5 at most.","art":"blackout","a":-43,"d":43,"lid":3},

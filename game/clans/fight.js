@@ -94,7 +94,7 @@ function settle(X, blast) {
   if (lo.k === 'Nine Lives' && !lo.saved) { lo.saved = true; L.line.push(L.line.shift()); ev.push({ z, r: lo, how: 'back', why: 'Nine Lives' }); }
   else if (!L.saved && lo.k !== 'Kamikaze' && waits(L, 'Medic')) { L.saved = true; L.line.push(L.line.shift()); ev.push({ z, r: lo, how: 'back', why: 'Medic' }); }
   else { off(z, RAT[lo.k].home ? 'home' : 'dead', ''); const c = RAT[lo.k].curse; if (c) { w.curse += c; ev[0].curse = c; } }
-  if (w.k === 'Kamikaze') off(1 - z, 'dead', 'Kamikaze'); else if (RAT[lo.k].boom && ev[0].how === 'dead') off(1 - z, RAT[w.k].home ? 'home' : 'dead', lo.k);
+  if (w.k === 'Kamikaze') off(1 - z, 'dead', 'Kamikaze'); else if (z && RAT[lo.k].boom && ev[0].how === 'dead' && L.dice.some(q => q.v <= RAT[lo.k].boom)) off(1 - z, RAT[w.k].home ? 'home' : 'dead', lo.k);
   return ev;
 }
 // Backup: who could come from home. `can` says which rats may join on this side.

@@ -1,6 +1,6 @@
 {
   "name": "grab-em",
-  "version": "0.17.1",
+  "version": "0.17.2",
   "description": "Grab 'Em by the Whisker: online playtest build",
   "main": "server.js",
   "scripts": {
