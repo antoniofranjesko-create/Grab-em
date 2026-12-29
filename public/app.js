@@ -1,10 +1,13 @@
 // GRAB 'EM BY THE WHISKER: the screens. The server decides everything; this file shows it and sends taps back.
 'use strict';
-const { rats: RAT, mystery: MYST } = window.CARDS, $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let RAT = window.CARDS.rats, MYST = window.CARDS.mystery;
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mem = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* private browsing */ } } };
 let token = mem.get('ge_token'); if (!token) { token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); mem.set('ge_token', token); }
 const linkCode = (new URLSearchParams(location.search).get('table') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
-const sock = io();
+const sock = io(); let pickMode = mem.get('ge_mode') === 'classic' ? 'classic' : 'clans';
+let gang = false;                       // true while "Clans and bets" is on screen
+function useCards(m) { gang = m === 'clans'; RAT = gang ? window.CLANS.rats : window.CARDS.rats; MYST = gang ? {} : window.CARDS.mystery; }
 let room = null, st = null, feed = [], ends = null, span = null, ui = {}, tut = null, joining = false;
 const fresh = () => ({ sel: [], mode: null, target: null, open: null, num: null, text: null, log: false, menu: ui.menu || false, ask: null });
 ui = fresh();
@@ -17,12 +20,13 @@ const small = f => '<svg class="die" viewBox="-58 -58 116 116">' + poly(SHAPE[f]
 const claw = '<svg viewBox="-50 -50 100 100" aria-hidden="true">' + [-24, 4, 32].map(x => poly([[x - 9, -40], [x + 10, -42], [x + 2, 0], [x - 14, 42], [x - 8, 0]], 'currentColor')).join('') + '</svg>';
 const shield = '<svg viewBox="-50 -50 100 100" aria-hidden="true">' + poly([[-36, -38], [2, -33], [37, -39], [37, 6], [20, 30], [0, 43], [-22, 29], [-38, 4]], 'currentColor') + '</svg>';
 const wedge = '<svg class="wedge" viewBox="-116 -84 242 182" aria-hidden="true">' + poly([[-112, 22], [60, -78], [118, -52], [122, 2], [118, 78], [-106, 92]], 'currentColor') + '<g fill="#191613"><circle cx="-40" cy="60" r="16"/><circle cx="40" cy="48" r="20"/><circle cx="44" cy="-28" r="13"/><path d="M-112 26L122 4L122 -4L-112 17Z"/></g></svg>';
-const nd = d => (d[0] ? (d[0] > 1 ? d[0] : '') + 'D' + d[1] : '–'), art = k => '/art/' + (RAT[k] || MYST[k]).art + '.webp';
+const nd = d => (d[0] ? (d[0] > 1 ? d[0] : '') + 'D' + d[1] : '–'), art = k => '/art/' + (gang ? 'c/' : '') + (RAT[k] || MYST[k]).art + '.webp';
 const cheese = n => n + ' cheese', andList = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 
 function bigCard(k) {
   const r = RAT[k], dice = d => (d[0] ? small(d[1]).repeat(d[0]) : '–');
   if (!r) return '<div class="card c-Mystery"><img src="' + art(k) + '" alt=""><h3 class="' + (k.length > 12 ? 'lg' : '') + '">' + k + '</h3><p>' + MYST[k].text + '</p><div class="ft">' + 'Mystery · play on your turn</div></div>';
+  if (gang) return '<div class="card gang ' + cClass(r.clan) + (r.trap ? ' trap' : '') + '"><img src="' + art(k) + '" alt=""><div class="bar a" aria-label="Attack dice ' + nd(r.atk) + '">' + claw + dice(r.atk) + '</div><div class="bar d" aria-label="Defence dice ' + nd(r.def) + '">' + dice(r.def) + shield + '</div><h3 class="' + (k.length > 12 ? 'lg' : '') + '">' + k + '</h3><p class="' + (n => (n > 150 ? 'xs' : n > 118 ? 'sm' : ''))(cText(k).replace(/<[^>]+>/g, '').length) + '">' + cText(k) + '</p><div class="ft">' + clanIcon(r.clan) + r.clan + '</div></div>';
   return '<div class="card c-' + r.clan.split(' ')[0] + (r.trap ? ' trap' : '') + '"><img src="' + art(k) + '" alt=""><div class="bar a" aria-label="Attack dice ' + nd(r.atk) + '">' + claw + dice(r.atk) + '</div><div class="bar d" aria-label="Defence dice ' + nd(r.def) + '">' + dice(r.def) + shield + '</div><h3 class="' + (k.length > 12 ? 'lg' : '') + '">' + k + '</h3><p>' + (r.when ? '<i>' + r.when + '</i> ' : '') + r.text + '</p><div class="ft">' + r.clan + ' · ' + r.job + '</div></div>';
 }
 function tile(c, act, o) {               // o: on (true, or its place in the line), no, tag, out
@@ -30,24 +34,24 @@ function tile(c, act, o) {               // o: on (true, or its place in the lin
   if (!c.k) return '<button class="tile back' + cls + '"' + attr + ' aria-label="Hidden rat"><img src="/art/back.webp" alt=""></button>';
   const r = RAT[c.k], tag = o.tag ? '<span class="tag">' + o.tag + '</span>' : '';
   if (!r) return '<button class="tile ' + 'mys' + cls + '"' + attr + ' aria-label="' + c.k + '"><img src="' + art(c.k) + '" alt="">' + tag + '<span class="nm">' + c.k + '</span></button>';
-  return '<button class="tile' + (r.trap ? ' trap' : '') + cls + '"' + attr + ' aria-label="' + c.k + ', attack ' + nd(r.atk) + ', defence ' + nd(r.def) + '"><img src="' + art(c.k) + '" alt="">' + tag + '<span class="nm">' + c.k + '</span><span class="st"><span>' + claw + nd(r.atk) + '</span><span>' + nd(r.def) + shield + '</span></span></button>';
+  return '<button class="tile' + (r.trap ? ' trap' : '') + cls + '"' + attr + ' aria-label="' + c.k + (gang ? ', ' + r.clan : '') + ', attack ' + nd(r.atk) + ', defence ' + nd(r.def) + '"><img src="' + art(c.k) + '" alt="">' + (gang ? '<span class="cl ' + cClass(r.clan) + '">' + clanIcon(r.clan) + '</span>' : '') + tag + '<span class="nm">' + c.k + '</span><span class="st"><span>' + claw + nd(r.atk) + '</span><span>' + nd(r.def) + shield + '</span></span></button>';
 }
 const btn = (act, text, cls, extra) => '<button class="btn ' + (cls || '') + '" data-act="' + act + '" ' + (extra || '') + '>' + text + '</button>';
-const words = k => { const r = RAT[k]; return r ? '<b>' + k + '.</b> ' + (r.when ? r.when + ' ' : '') + r.text + ' <span style="white-space:nowrap">(' + r.clan + ', ' + r.job + ')</span>' : '<b>' + k + '.</b> ' + MYST[k].text; };
+const words = k => { const r = RAT[k]; return gang ? cWords(k) : r ? '<b>' + k + '.</b> ' + (r.when ? r.when + ' ' : '') + r.text + ' <span style="white-space:nowrap">(' + r.clan + ', ' + r.job + ')</span>' : '<b>' + k + '.</b> ' + MYST[k].text; };
 function put(id, html, show) { const e = $(id); if (show === false) { if (!e.hidden) { e.hidden = true; e._h = ''; e.innerHTML = ''; } return; } if (e._h !== html) { const f = document.activeElement, key = f && e.contains(f) && f.dataset ? [f.dataset.act, f.dataset.id] : null, keep = [...e.querySelectorAll('[data-keep]')].map(x => [x.dataset.keep, x.scrollLeft, x.scrollTop]); e._h = html; e.innerHTML = html; for (const [k, l, t] of keep) { const x = e.querySelector('[data-keep="' + k + '"]'); if (x) { x.scrollLeft = l; x.scrollTop = t; } } if (key && key[0]) { const x = [...e.querySelectorAll('[data-act="' + key[0] + '"]')].find(y => !key[1] || y.dataset.id === key[1]); if (x) x.focus({ preventScroll: true }); } } e.hidden = false; }
 let toastT; function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200); }
 
 // ---------- home and lobby ----------
 function home() {
   const n = ui.name0 != null ? ui.name0 : (ui.name0 = mem.get('ge_name') || ''), join = linkCode && !ui.nolink;
-  put('app', '<main class="home"><div class="hero"><img src="/art/' + (join ? 'cheese' : 'big-unit') + '.webp" alt=""><h1>Grab ’Em by<br>the Whisker</h1></div><div class="in"><p class="dim">Build a rat army, roll dice, steal cheese. 3 to 6 players.</p><label class="field">Your name<input id="name" maxlength="12" autocomplete="nickname" value="' + n.replace(/"/g, '') + '"></label>' +
+  put('app', '<main class="home"><div class="hero"><img src="/art/' + (join ? 'cheese' : 'big-unit') + '.webp" alt=""><h1>Grab ’Em by<br>the Whisker</h1></div><div class="in"><p class="dim">Build a rat army, roll dice, steal cheese.</p><label class="field">Your name<input id="name" maxlength="12" autocomplete="nickname" value="' + n.replace(/"/g, '') + '"></label>' +
     (join ? btn('join', 'Join table ' + linkCode, 'go', 'data-code="' + linkCode + '"') + '<button class="link" data-act="nolink">Start something else instead</button>' :
-      btn('create', 'Start a table with friends', 'go') + btn('solo', 'Play against the computer') + '<div class="row"><label class="field">Table code<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>' + btn('join', 'Join', 'low') + '</div>') +
+      modePick(pickMode, 'pickmode') + btn('create', 'Start a table with friends', 'go') + btn('solo', 'Play against the computer') + '<div class="row"><label class="field">Table code<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>' + btn('join', 'Join', 'low') + '</div>') +
     '<button class="link" data-act="tut">How to play</button></div></main>');
 }
 function lobby() {
   const full = room.players.length >= room.max, few = room.players.length < room.min, host = room.host === room.you;
-  put('app', '<main class="home"><div class="in" style="padding-top:max(26px,env(safe-area-inset-top))"><p>Your table code</p><div class="code">' + room.code + '</div><div class="btns">' + btn('share', 'Send the link', 'go') + '</div><h2 style="font-size:26px;margin-top:10px">At the table</h2><ul class="seats">' +
+  put('app', '<main class="home"><div class="in" style="padding-top:max(26px,env(safe-area-inset-top))"><p>Your table code</p><div class="code">' + room.code + '</div><div class="btns">' + btn('share', 'Send the link', 'go') + '</div>' + modePick(room.mode, 'roommode') + '<h2 style="font-size:26px;margin-top:10px">At the table</h2><ul class="seats">' +
     room.players.map(p => '<li><span>' + p.name + (p.id === room.you ? ' (you)' : '') + (p.bot ? ' <span class="dim small">computer</span>' : p.online ? '' : ' <span class="dim small">offline</span>') + '</span>' + (p.bot ? '<button class="link" data-act="removeBot" data-id="' + p.id + '">Remove</button>' : '') + '</li>').join('') + '</ul>' +
     (full ? '' : btn('addBot', 'Add a computer player', 'low')) + btn('start', few ? 'Needs ' + room.min + ' players' : 'Start the game', 'go', few ? 'disabled' : '') + (host || few ? '' : '<p class="dim small">Anyone at the table can start.</p>') +
     '<p class="dim small">Best with 4 or 5 players. Games are saved for playtesting: the moves, the timings and the name you type.</p><div style="display:flex;justify-content:space-between"><button class="link" data-act="tut">How to play</button><button class="link" data-act="leave">Leave</button></div></div></main>');
@@ -58,21 +62,22 @@ const P = id => st.players.find(p => p.id === id), me = () => P(st.you), nm = id
 const myTurn = () => st.ask && st.ask.type === 'turn';
 const badTrap = L => L.length && RAT[(me().army.find(c => c.id === L[0]) || {}).k || 'Digger'].trap;        // a trap in first place does nothing
 const place = id => ui.sel.indexOf(id) + 1 || false;                  // 1 fights first
-function targetBlock(q) { const m = st.ask.menu, team = ui.sel.map(i => me().army.find(c => c.id === i)); if (m.targets[q.id]) return m.targets[q.id]; if (team.length > 2 && q.army.some(c => c.k === 'Doorman')) return 'Doorman: two rats at most'; if (team.some(c => c.k === 'Kingslayer') && q.cheese < m.richest) return 'Kingslayer needs the leader'; return null; }
+function targetBlock(q) { if (gang) return st.ask.menu.targets[q.id]; const m = st.ask.menu, team = ui.sel.map(i => me().army.find(c => c.id === i)); if (m.targets[q.id]) return m.targets[q.id]; if (team.length > 2 && q.army.some(c => c.k === 'Doorman')) return 'Doorman: two rats at most'; if (team.some(c => c.k === 'Kingslayer') && q.cheese < m.richest) return 'Kingslayer needs the leader'; return null; }
 
 function rivalRow(p) {
-  const atk = ui.mode === 'attack' && myTurn(), block = atk && targetBlock(p), can = atk && !block && ui.sel.length;
+  const atk = ui.mode === 'attack' && myTurn(), block = atk && targetBlock(p), can = atk && !block && (gang || ui.sel.length);
   return '<div class="rival' + (st.turn === p.id ? ' now' : '') + (can ? ' can' : '') + (ui.target === p.id && atk ? ' on' : '') + (atk && block ? ' cant' : '') + '"' + (can ? ' data-act="target" data-id="' + p.id + '" role="button" tabindex="0"' : '') + '><div class="who"><span class="n">' + p.name + '</span><span class="ch" aria-label="' + cheese(p.cheese) + '">' + wedge + p.cheese + '</span><span class="h">' + (atk && block ? block : p.hand + ' in hand') + '</span>' + tags(p) + (p.online ? '' : '<button class="link small" data-act="botify" data-id="' + p.id + '">Offline: let the computer play</button>') + '</div><div class="army">' + p.army.map(c => tile(c, atk ? null : 'read')).join('').replace(/ disabled/g, atk ? ' tabindex="-1" style="pointer-events:none"' : '') + '</div></div>';
 }
-const tags = p => (p.grudge ? '<span class="tagr">+' + (p.grudge > 1 ? p.grudge : '') + 'D6 defending</span>' : '') + (p.siesta ? '<span class="tagr z">Siesta</span>' : '');
+const tags = p => (gang && p.free && p.id === st.you ? '<span class="tagr">Next rat free</span>' : '') + (p.grudge ? '<span class="tagr">+' + (p.grudge > 1 ? p.grudge : '') + 'D6 defending</span>' : '') + (p.siesta ? '<span class="tagr z">Siesta</span>' : '');
 function table() {
-  const m = me(), i = st.players.indexOf(m), rivals = st.players.map((_, k) => st.players[(i + k) % st.players.length]).slice(1), atk = ui.mode === 'attack' && myTurn(), last = feed.length ? feed[feed.length - 1].text : '';
+  const m = me(), i = st.players.indexOf(m), rivals = st.players.map((_, k) => st.players[(i + k) % st.players.length]).slice(1), atk = ui.mode === 'attack' && myTurn() && !gang, last = feed.length ? feed[feed.length - 1].text : '';
   const army = m.army.map(c => { const cant = atk && !RAT[c.k].atk[0]; return tile(c, cant ? null : atk ? 'sel' : 'read', { on: atk && place(c.id), no: cant }); }).join('');
-  put('app', '<div class="table"><header class="topbar"><b>First to ' + st.goal + ' cheese</b>' + (st.mods.length ? '<span class="tagr z">' + st.mods.join(', ') + '</span>' : '') + '<span class="dim small">Deck ' + st.deck + '</span><button class="link" data-act="menu">Menu</button></header><div class="clock"><i></i></div><div class="mid" data-keep="mid"><div class="rivals r' + rivals.length + '">' + rivals.map(rivalRow).join('') + '</div></div>' +
-    '<button class="news" data-act="log" aria-label="Open the game log"><span>' + last + '</span><u>Log</u></button><section class="me"><div class="mehead"><span class="n">' + m.name + '</span><span class="ch" aria-label="' + cheese(m.cheese) + '">' + wedge + m.cheese + '</span>' + tags(m) + (m.army.length > 5 ? '<span class="dim small" style="margin-left:auto">' + m.army.length + ' rats</span>' : '') + '</div><div class="meg"><div style="min-width:0"><div class="army' + (m.army.length > 5 ? ' lots' : '') + '" data-keep="army">' + (army || '<p class="dim">No rats in your army</p>') + '</div></div><div><div class="lbl"><span>Your hand</span><span>' + st.hand.length + ' cards</span></div><div class="hand" data-keep="hand">' + st.hand.map(c => tile(c, 'hand', { tag: c.isNew ? 'New' : '', no: atk })).join('') + '</div></div></div></section>' + actions() + '</div>');
+  put('app', '<div class="table"><header class="topbar">' + (gang ? cTop() : '<b>First to ' + st.goal + ' cheese</b>' + (st.mods.length ? '<span class="tagr z">' + st.mods.join(', ') + '</span>' : '') + '<span class="dim small">Deck ' + st.deck + '</span>') + '<button class="link" data-act="menu">Menu</button></header><div class="clock"><i></i></div><div class="mid" data-keep="mid"><div class="rivals r' + rivals.length + '">' + rivals.map(rivalRow).join('') + '</div></div>' +
+    '<button class="news" data-act="log" aria-label="Open the game log"><span>' + last + '</span><u>Log</u></button><section class="me"><div class="mehead"><span class="n">' + m.name + '</span><span class="ch" aria-label="' + cheese(m.cheese) + '">' + wedge + m.cheese + '</span>' + tags(m) + (m.army.length > 5 ? '<span class="dim small" style="margin-left:auto">' + m.army.length + ' rats</span>' : '') + '</div><div class="meg"><div style="min-width:0"><div class="army' + (m.army.length > 5 ? ' lots' : '') + '" data-keep="army">' + (army || '<p class="dim">No rats in your army</p>') + '</div></div><div><div class="lbl"><span>Your hand</span><span>' + st.hand.length + ' cards' + (gang ? ', ' + st.pile.length + ' in your pile, ' + st.lost.length + ' beaten' : '') + '</span></div><div class="hand" data-keep="hand">' + st.hand.map(c => tile(c, 'hand', { tag: c.isNew ? 'New' : '', no: atk })).join('') + '</div></div></div></section>' + actions() + '</div>');
 }
 function actions() {
-  if (!myTurn()) { const w = st.waiting.filter(x => x !== st.you).map(x => P(x).name); return '<div class="act wait"><p>' + (st.phase === 'setup' ? 'Waiting for ' + andList(w) + ' to choose rats.' : st.turn === st.you ? 'Your turn. One moment.' : P(st.turn).name + '’s turn.') + '</p>' + (st.change ? '<div class="btns">' + btn('change', 'Change my rats', 'low') + '</div>' : '') + '</div>'; }
+  if (!myTurn()) { const w = st.waiting.filter(x => x !== st.you).map(x => P(x).name); return '<div class="act wait"><p>' + (st.phase === 'setup' ? 'Waiting for ' + andList(w) + ' to choose rats.' : gang && !st.turn ? 'One moment.' : st.turn === st.you ? 'Your turn. One moment.' : P(st.turn).name + '’s turn.') + '</p>' + (st.change ? '<div class="btns">' + btn('change', 'Change my rats', 'low') + '</div>' : '') + '</div>'; }
+  if (gang) return cActions();
   const m = st.ask.menu, extra = m.special ? ' You can also play one Mystery card.' : '';
   if (ui.mode === 'attack') return '<div class="act"><p>' + (!ui.sel.length ? 'Tap up to three of your rats, in the order they will fight.' : !ui.target ? (ui.sel.length === 1 ? 'Add more rats, or tap' : 'Number 1 fights first. Now tap') + ' a player to attack.' : 'Nobody sees who is coming, or how many.') + (badTrap(ui.sel) ? ' A trap does nothing in first place.' : '') + '</p><div class="btns">' + btn('cancel', 'Back', 'low') + btn('attack', ui.target ? 'Attack ' + P(ui.target).name : 'Attack', 'go', ui.sel.length && ui.target ? '' : 'disabled') + '</div></div>';
   const go = '<div class="btns">' + (m.undo ? btn('undo', 'Undo', 'undo', 'aria-label="Undo ' + m.undo + '"') : '') + btn('draw', 'Draw a card', 'low') + btn('mode', 'Attack', m.rats ? 'low' : 'go', m.attack ? '' : 'disabled') + '</div>';
@@ -84,7 +89,7 @@ function actions() {
 // ---------- questions ----------
 function placeUI(a) {
   const R = st.hand.filter(c => RAT[c.k]), left = a.n - ui.sel.length;
-  return '<h2>' + a.title + '</h2><p>' + (a.why === 'setup' ? (a.n > 3 ? 'You play last, so you start with one rat more. ' : '') + 'You keep the other cards in your hand. “When played” abilities don’t work yet.' : (a.why === 'burrow' ? 'It joins you at once. ' : 'Your army must never be empty. ') + '“When played” abilities don’t work here.') + '</p><div class="opts" data-keep="o">' + R.map(c => { const on = ui.sel.includes(c.id); return tile(c, 'sel', { on, no: !on && !left }); }).join('') + '</div><div class="txt">' + (ui.text ? words(ui.text) : 'Tap a rat to read it and choose it.') + '</div><div class="btns">' + btn('place', left ? 'Choose ' + left + ' more' : 'Ready', 'go', left ? 'disabled' : '') + '</div>';
+  return '<h2>' + a.title + '</h2>' + (gang ? '<p>' + cPlaceNote(a) + '</p>' + cArmyNow() : '<p>' + (a.why === 'setup' ? (a.n > 3 ? 'You play last, so you start with one rat more. ' : '') + 'You keep the other cards in your hand. “When played” abilities don’t work yet.' : (a.why === 'burrow' ? 'It joins you at once. ' : 'Your army must never be empty. ') + '“When played” abilities don’t work here.') + '</p>') + '<div class="opts" data-keep="o">' + R.map(c => { const on = ui.sel.includes(c.id); return tile(c, 'sel', { on, no: !on && !left }); }).join('') + '</div><div class="txt">' + (ui.text ? words(ui.text) : 'Tap a rat to read it and choose it.') + '</div><div class="btns">' + btn('place', left ? 'Choose ' + left + ' more' : 'Ready', 'go', left ? 'disabled' : '') + '</div>';
 }
 function askUI(a) {
   if (a.type === 'place') return placeUI(a);
@@ -115,13 +120,14 @@ function sideUI(f, z) {
   const id = z ? f.def : f.att, S = f.sides && f.sides[z], won = f.shown && (z ? !f.shown.win : f.shown.win), head = '<div class="sh"><b>' + Nm(id) + '</b><span>' + (z ? 'defending' : 'attacking') + '</span></div>', box = (a, b, c, d) => '<section class="side' + (won ? ' win' : '') + '">' + head + '<div class="front">' + a + '</div><div class="dz">' + b + '</div><div class="queue">' + c + '</div>' + d + '</section>';
   if (!S) {
     if (!z) return f.team ? box(tile(f.team[0], 'read'), '', f.team.slice(1).map(c => tile(c, 'read')).join(''), '') : box(tile({ id: 'x' }, null), '<span class="dim">Could be one rat, two or three.</span>', '', '');
-    return box('', '<span class="dim">' + (f.result ? (f.result.chose ? 'Gave up a cheese' : 'Nobody to defend') : f.stage === 'light' ? 'Lined up' : 'Choosing in secret…') + '</span>', '', '');
+    return box('', '<span class="dim">' + (f.result ? (f.result.chose ? (gang ? 'Gave up' : 'Gave up a cheese') : 'Nobody to defend') : f.stage === 'light' ? 'Lined up' : 'Choosing in secret…') + '</span>', '', '');
   }
-  const rd = c => (c.k ? 'read' : null), dice = S.dice ? S.dice.map(d => dieBox(f.n + ':' + f.duel + ':' + z + ':' + d.id, d)).join('') : '';
+  const rd = c => (c.k ? 'read' : null), dice = S.dice ? S.dice.map(d => dieBox(f.n + ':' + f.duel + '.' + (f.tries || 0) + ':' + z + ':' + d.id, d)).join('') : '';
   const tot = '<div class="tot">' + (S.total != null ? '<strong>' + S.total + '</strong><span>' + ['dice ' + S.sum].concat(S.parts.map(p => (p.n > 0 ? '+' : '−') + Math.abs(p.n) + ' ' + p.t)).concat(S.mult).join(', ') + '</span>' : '') + '</div>';
   return box(S.front ? tile(S.front, rd(S.front), { out: S.front.out }) : '', dice, S.wait.map(c => tile(c, rd(c))).join('') + S.gone.map(c => tile(c, rd(c), { out: true })).join(''), tot);
 }
 function fightUI() {
+  if (gang) return cFight();
   const f = st.fight, a = st.ask, r = f.result; let mid = '', foot; const notes = f.notes.slice(r ? -1 : -2);
   if (r) {
     const A = Nm(f.att), D = Nm(f.def), s = f.att === st.you ? '' : 's';
@@ -140,6 +146,7 @@ function fightUI() {
   return '<div class="inn"><div class="clock"><i></i></div><h2>' + (f.att === st.you ? 'You attack ' + P(f.def).name : P(f.att).name + ' attacks ' + nm(f.def)) + '</h2><div class="ring">' + sideUI(f, 0) + '<div class="notes" aria-live="polite">' + mid + notes.map(x => '<span>' + x + '</span>').join('') + '</div>' + sideUI(f, 1) + '</div></div>' + foot;
 }
 function showUI() {
+  if (gang) return cShow();
   const s = st.show; let h = '<h2>' + (s.by === st.you ? 'You play' : P(s.by).name + ' plays') + '</h2>' + bigCard(s.k);
   if (s.dice) h += '<div style="display:flex;gap:8px">' + s.dice.map((d, i) => dieBox('s' + s.n + ':' + i, d)).join('') + '</div>';
   if (s.rows) h += '<div style="display:grid;gap:6px;width:min(420px,100%)">' + s.rows.map(w => '<div style="display:flex;align-items:center;gap:10px;background:var(--row);padding:5px 12px;min-height:56px;text-align:left"><b style="flex:1">' + Nm(w.id) + '<br><span class="dim small">' + w.k + '</span></b>' + w.dice.map((d, i) => dieBox('s' + s.n + w.id + w.roll + i, d)).join('') + '</div>').join('') + '</div>';
@@ -149,6 +156,7 @@ function showUI() {
 // ---------- card details, menu, log ----------
 function detailUI() {
   if (ui.log) return '<h2 style="align-self:flex-start">What happened</h2><div class="log" id="log" style="width:100%">' + feed.map(f => '<div class="' + f.kind + '">' + f.text + '</div>').join('') + '</div><div class="btns">' + btn('close', 'Close') + '</div>';
+  if (gang) return cDetail();
   if (ui.menu) return '<h2>Table ' + st.code + '</h2><div class="btns col" style="width:100%">' + btn('tut', 'How to play') + btn('pile', 'Look at the discard pile') + '<a class="btn" href="/log/' + st.code + '" download>Download the game so far</a>' + btn('leave', 'Leave the game', 'low') + btn('close', 'Back to the game', 'go') + '</div><p class="small">Version ' + st.version + '</p>';
   if (ui.pile) { const c = {}; for (const k of st.discard) c[k] = (c[k] || 0) + 1; return '<h2>Discard pile</h2><div class="opts many">' + (Object.keys(c).sort().map((k, i) => tile({ id: 'd' + i, k }, 'read', { tag: c[k] > 1 ? '×' + c[k] : '' })).join('') || '<p>It is empty.</p>') + '</div>' + '<div class="btns">' + btn('close', 'Close') + '</div>'; }
   const o = ui.open, k = o.k; let b = '', why = '';
@@ -162,13 +170,14 @@ function detailUI() {
   return bigCard(k) + (why ? '<p class="why">' + why + '</p>' : '') + b + '<button class="link" data-act="close">Close</button>';
 }
 function endUI() {
+  if (gang) return cEnd();
   const L = st.players.slice().sort((a, b) => (b.id === st.winner) - (a.id === st.winner) || b.cheese - a.cheese), s = st.summary;
   put('app', '<main class="end"><h1>' + (st.winner === st.you ? 'You win!' : P(st.winner).name + ' wins!') + '</h1><table>' + L.map(p => '<tr><td>' + p.name + (p.id === st.you ? ' (you)' : '') + '</td><td>' + p.cheese + ' ' + wedge + '</td></tr>').join('') + '</table><p>' + s.minutes + ' min, ' + s.turns + ' turns and ' + s.fights + ' fights. Attackers won ' + s.won + ' of them. ' + (s.gave ? 'A cheese was given up ' + (s.gave === 1 ? 'once' : s.gave + ' times') + '.' : 'Nobody gave up a cheese.') + (s.half ? ' ' + s.half + ' was ahead half-way.' : '') + '</p><div class="btns col">' + btn('again', 'Play again', 'go') + '<a class="btn" href="/log/' + st.code + '" download>Download the playtest notes</a>' + btn('leave', 'Leave', 'low') + '</div><p class="dim small">Download the notes before you leave: they are not kept.</p></main>');
 }
 
 // ---------- tutorial ----------
 const num = (k, n) => tile({ id: 'n' + n, k }, null, { on: n });
-const TUT = [
+const TUT1 = [
   { h: 'Steal the cheese', v: () => '<div class="toks">' + (wedge.repeat(5) + wedge.replace('class="wedge', 'class="off wedge').repeat(4)) + '</div>', t: '<p>Everyone starts with <b>5 cheese</b>.</p><p>Send your rats to steal more, up to 3 in a turn. The first player with <b>9 wins</b>.</p>' },
   { h: 'Read a rat', v: () => bigCard('Slugger') + '<div class="call"><div>' + claw + '<span><b>Claws:</b> the dice it rolls to attack</span></div><div>' + shield + '<span><b>Shield:</b> the dice it rolls to defend</span></div></div>', t: '<p>The words are its special power. Slugger hits hardest when it goes first.</p><p>Tap any card in the game to read it.</p>' },
   { h: 'Your turn', v: () => '<ol class="steps"><li><b>Draw</b>This happens by itself. You always get a rat.</li><li><b>Play a rat</b>Two if your army has fewer than three. You can also play one Mystery card.</li><li><b>Attack</b>Or draw one more card instead.</li></ol>', t: '' },
@@ -186,19 +195,21 @@ function tutRoll() {
   let r = tut.r; if (!r || r.end) r = newTry(); const d = () => 1 + Math.floor(Math.random() * 8), pair = [r.you[0], r.foe[0]], plus = pair[0] === 'Slugger', help = r.you[1] === 'Sniper', v = [d(), d()], t = [v[0] + (plus ? 5 : 0), Math.max(0, v[1] - (help ? 2 : 0))], win = t[0] > t[1];
   tut.r = { ...r, n: ++tut.n, pair, plus, help, v, t, win, busy: true }; setTimeout(() => { if (!tut || !tut.r || tut.r.n !== tut.n) return; const q = tut.r; q.busy = false; q[q.win ? 'foe' : 'you'] = q[q.win ? 'foe' : 'you'].slice(1); q.end = !q.foe.length || !q.you.length; render(); }, calm ? 50 : 850);
 }
-function tutUI() { const p = TUT[tut.i], last = tut.i === TUT.length - 1; return '<div class="inn"><div class="hd"><div class="dots" aria-label="Step ' + (tut.i + 1) + ' of ' + TUT.length + '">' + TUT.map((_, i) => '<i class="' + (i <= tut.i ? 'on' : '') + '"></i>').join('') + '</div><button class="link" data-act="tutend">' + (last ? 'Close' : 'Skip') + '</button></div><h2>' + p.h + '</h2><div class="vis">' + p.v() + '</div><div class="tx">' + (typeof p.t === 'function' ? p.t() : p.t) + '</div><div class="btns">' + (tut.i ? btn('tutback', 'Back', 'low') : '') + btn(last ? 'tutend' : 'tutnext', last ? 'Got it' : 'Next', 'go') + '</div></div>'; }
+const tutList = () => (tut && tut.mode === 'clans' ? TUT2 : TUT1);
+function tutUI() { const TUT = tutList(), p = TUT[tut.i], last = tut.i === TUT.length - 1; return '<div class="inn"><div class="hd"><div class="dots" aria-label="Step ' + (tut.i + 1) + ' of ' + TUT.length + '">' + TUT.map((_, i) => '<i class="' + (i <= tut.i ? 'on' : '') + '"></i>').join('') + '</div><button class="link" data-act="tutend">' + (last ? 'Close' : 'Skip') + '</button></div><h2>' + p.h + '</h2><div class="vis">' + p.v() + '</div><div class="tx">' + (typeof p.t === 'function' ? p.t() : p.t) + '</div><div class="btns">' + (tut.i ? btn('tutback', 'Back', 'low') : '') + btn(last ? 'tutend' : 'tutnext', last ? 'Got it' : 'Next', 'go') + '</div></div>'; }
 
 // ---------- putting it on screen ----------
 function render() {
+  useCards(st ? st.mode : room ? room.mode : pickMode);
   if (!room) { home(); for (const x of ['fight', 'show', 'ask', 'detail']) put(x, '', false); }
   else if (!st) { lobby(); for (const x of ['fight', 'show', 'ask', 'detail']) put(x, '', false); }
   else {
     const over = st.phase === 'over', a = st.ask; if (over) endUI(); else table();
     put('fight', !over && st.fight ? fightUI() : '', !over && !!st.fight); put('show', !over && st.show ? showUI() : '', !over && !!st.show);
     put('ask', !over && a && a.type !== 'turn' && !st.fight ? askUI(a) : '', !over && !!a && a.type !== 'turn' && !st.fight);
-    const d = ui.open || ui.log || ui.menu || ui.pile ? detailUI() : null; put('detail', d || '', !!d);
+    const d = ui.open || ui.log || ui.menu || ui.pile || ui.clans || ui.betlist ? detailUI() : null; put('detail', d || '', !!d);
   }
-  put('tut', tut ? tutUI() : '', !!tut); clock();
+  if (tut) useCards(tut.mode); put('tut', tut ? tutUI() : '', !!tut); useCards(st ? st.mode : room ? room.mode : pickMode); clock();
   const busy = Object.values(rolls).some(t => Date.now() < t); if (busy) { clearTimeout(render.t); render.t = setTimeout(render, 90); }
 }
 function clock() { const mineNow = st && st.ask, left = ends ? Math.max(0, ends - Date.now()) : 0; for (const i of document.querySelectorAll('.clock i')) { i.style.width = ends && span ? Math.min(100, 100 * left / span) + '%' : '0'; i.parentNode.classList.toggle('hurry', !!(mineNow && ends && left < 10000)); } }
@@ -207,11 +218,11 @@ setInterval(clock, 250);
 // ---------- talking to the server ----------
 sock.on('connect', () => { const c = mem.get('ge_room'); if (c) sock.emit('rejoin', { code: c, token }); });
 sock.on('rejoinFail', () => { mem.set('ge_room', null); room = st = null; render(); });
-sock.on('room', r => { room = r; joining = false; mem.set('ge_room', r.code); if (!r.started) { st = null; feed = []; ui = fresh(); } if (location.search) history.replaceState(null, '', '/'); render(); });
+sock.on('room', r => { const fresh1 = !room; room = r; joining = false; mem.set('ge_room', r.code); if (!r.started && r.mode === 'clans' && (fresh1 || !tut) && !mem.get('ge_tut2')) { tut = { i: 0, n: 0, mode: 'clans' }; mem.set('ge_tut2', '1'); } if (!r.started) { st = null; feed = []; ui = fresh(); } if (location.search) history.replaceState(null, '', '/'); render(); });
 sock.on('state', s => {
   if (s.feedAt === 0) feed = []; feed = feed.concat(s.feed); if (feed.length > 400) feed = feed.slice(-400);
   const old = st; st = s; ends = s.left == null ? null : Date.now() + s.left; span = s.total;
-  const id = s.ask ? s.ask.id : null; if (id !== ui.ask) { const keep = { open: ui.open, log: ui.log, menu: ui.menu, pile: ui.pile }; ui = fresh(); ui.ask = id; if (s.ask && Array.isArray(s.ask.prev)) ui.sel = s.ask.prev.slice(); Object.assign(ui, keep); if (s.ask && s.ask.type !== 'turn') { ui.open = null; ui.log = ui.menu = ui.pile = false; } if (ui.open && ui.open.where === 'hand' && !s.hand.some(c => c.id === ui.open.id)) ui.open = null; if (s.ask && navigator.vibrate && (!old || !old.ask)) try { navigator.vibrate(40); } catch (e) { /* not allowed */ } }
+  const id = s.ask ? s.ask.id : null; if (id !== ui.ask) { const keep = { open: ui.open, log: ui.log, menu: ui.menu, pile: ui.pile, clans: ui.clans, betlist: ui.betlist }; ui = fresh(); ui.ask = id; if (s.ask && Array.isArray(s.ask.prev)) ui.sel = s.ask.prev.slice(); Object.assign(ui, keep); if (s.ask && s.ask.type !== 'turn') { ui.open = null; ui.log = ui.menu = ui.pile = ui.clans = ui.betlist = false; } if (ui.open && ui.open.where === 'hand' && !s.hand.some(c => c.id === ui.open.id)) ui.open = null; if (s.ask && navigator.vibrate && (!old || !old.ask)) try { navigator.vibrate(40); } catch (e) { /* not allowed */ } }
   if (s.phase === 'over') { ui.menu = ui.log = ui.pile = false; ui.open = null; } render();
 });
 sock.on('oops', m => { joining = false; toast(m); });
@@ -222,31 +233,33 @@ const send = v => sock.emit('act', { ask: st.ask && st.ask.id, v });
 function enter(ev, extra) { const n = $('name').value.trim(); if (!n) { toast('Type your name first.'); $('name').focus(); return; } mem.set('ge_name', n); if (joining) return; joining = true; setTimeout(() => { joining = false; }, 2500); sock.emit(ev, Object.assign({ name: n, token }, extra)); }
 
 function toggle(id, k) {
-  const a = st.ask, max = a.type === 'place' ? a.n : a.type === 'choose' ? a.max : a.type === 'defend' || a.type === 'lineup' ? a.max : 3; if (k) ui.text = k;
+  const a = st.ask, max = a.type === 'place' ? a.n : a.type === 'choose' ? a.max : a.type === 'defend' || a.type === 'send' || a.type === 'lineup' ? a.max : 3; if (k) ui.text = k;
   if (a.kind === 'die') id = +id;
   if (ui.sel.includes(id)) ui.sel = ui.sel.filter(x => x !== id);
   else { if (ui.sel.length >= max) { if (max === 1) ui.sel = []; else return toast(a.type === 'place' || a.type === 'choose' ? 'That’s ' + max + ' already. Tap one to take it back.' : 'Three rats at most. Tap one to take it back.'); } ui.sel.push(id); }
   if (a.type === 'turn' && ui.target && (!ui.sel.length || targetBlock(P(ui.target)))) ui.target = null;
 }
-const shut = () => { ui.open = null; ui.log = ui.menu = ui.pile = false;  };
+const shut = () => { ui.open = null; ui.log = ui.menu = ui.pile = ui.clans = ui.betlist = false; };
 const act = {
-  create: () => enter('create'), solo: () => enter('solo'), join: d => { const c = d.code || $('code').value.trim().toUpperCase(); if (c.length !== 4) return toast('Type the 4-letter table code.'); enter('join', { code: c }); }, nolink: () => { ui.nolink = true; ui.name0 = null; },
+  create: () => enter('create', { mode: pickMode }), solo: () => enter('solo', { mode: pickMode }), pickmode: d => { pickMode = d.id; mem.set('ge_mode', d.id); }, roommode: d => { if (d.id !== room.mode) sock.emit('mode', { mode: d.id }); },
+  buy: () => send({ do: 'buy' }), attack2: () => send({ do: 'attack', target: ui.target }), betpick: d => { ui.num = ui.num === +d.id ? null : +d.id; }, bet: () => send(ui.num), nobet: () => send(-1), clans: () => { shut(); ui.clans = true; }, betlist: () => { shut(); ui.betlist = true; },
+  join: d => { const c = d.code || $('code').value.trim().toUpperCase(); if (c.length !== 4) return toast('Type the 4-letter table code.'); enter('join', { code: c }); }, nolink: () => { ui.nolink = true; ui.name0 = null; },
   addBot: () => sock.emit('addBot'), removeBot: d => sock.emit('removeBot', { id: d.id }), start: () => sock.emit('start'), again: () => sock.emit('again'), botify: d => sock.emit('botify', { id: d.id }),
   leave: () => { if (st && st.phase !== 'over' && !confirm('Leave the game? A computer player will take over.')) return; sock.emit('leave'); },
   share: async () => { const url = location.origin + '/?table=' + room.code; try { if (navigator.share) await navigator.share({ title: 'Grab ’Em by the Whisker', text: 'Come and steal my cheese. Table ' + room.code, url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } } catch (e) { if (e.name !== 'AbortError') prompt('Copy this link:', url); } },
   read: d => { if (!d.k) return; shut(); ui.open = { k: d.k, id: d.id, where: 'army' }; }, hand: d => { if (ui.mode) return; ui.open = { k: d.k, id: d.id, where: 'hand' }; }, close: shut, log: () => { shut(); ui.log = true; }, menu: () => { shut(); ui.menu = true; }, pile: () => { shut(); ui.pile = true; },
-  mode: () => { shut(); ui.mode = 'attack'; ui.sel = []; ui.target = null; const f = me().army.filter(c => RAT[c.k].atk[0]); if (f.length === 1) ui.sel = [f[0].id]; }, cancel: () => { ui.mode = null; ui.sel = []; ui.target = null; }, target: d => { ui.target = d.id; },
+  mode: () => { shut(); ui.mode = 'attack'; ui.sel = []; ui.target = null; if (gang) { const T = Object.entries(st.ask.menu.targets).filter(x => !x[1]); if (T.length === 1) ui.target = T[0][0]; return; } const f = me().army.filter(c => RAT[c.k].atk[0]); if (f.length === 1) ui.sel = [f[0].id]; }, cancel: () => { ui.mode = null; ui.sel = []; ui.target = null; }, target: d => { ui.target = d.id; },
   sel: d => toggle(d.id, d.k), undo: () => send({ do: 'undo' }), change: () => sock.emit('change'),
   attack: () => send({ do: 'attack', target: ui.target, rats: ui.sel }), draw: () => send({ do: 'draw' }), stop: () => send({ do: 'stop' }),
   playrat: () => { send({ do: 'rat', id: ui.open.id }); shut(); }, playcard: () => { send({ do: 'card', id: ui.open.id }); shut(); },
   place: () => send(ui.sel), defend: () => send(ui.sel), giveup: () => send([]), roll: () => send(true), yes: () => send(true), no: () => send(false), choose: () => send(ui.sel), skip: () => send([]), number: () => send(ui.num),
   num: d => { ui.num = +d.id; }, less: () => { ui.num = Math.max(st.ask.lo, ui.num - 1); }, more: () => { ui.num = Math.min(st.ask.hi, ui.num + 1); },
-  tut: () => { shut(); tut = { i: 0, n: 0 }; }, tutnext: () => { tut.i++; }, tutback: () => { tut.i--; }, tutend: () => { tut = null; mem.set('ge_tut', '1'); },
+  tut: () => { shut(); tut = { i: 0, n: 0, mode: st ? st.mode : room ? room.mode : pickMode }; }, tutnext: () => { tut.i++; }, tutback: () => { tut.i--; }, tutend: () => { mem.set(tut.mode === 'clans' ? 'ge_tut2' : 'ge_tut', '1'); tut = null; },
   tutroll: tutRoll,
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) { if (!b && ui.open && st && !e.target.closest('.sheet')) { shut(); render(); } return; } act[b.dataset.act](b.dataset); render(); const l = $('log'); if (l && b.dataset.act === 'log') l.scrollTop = l.scrollHeight; });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && (ui.open || ui.log || ui.menu || ui.pile)) { shut(); render(); } if (e.key === 'Escape' && tut) { act.tutend(); render(); } if (e.target.matches && e.target.matches('.rival.can') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act.target(e.target.dataset); render(); } if (e.key === 'Enter' && e.target.id === 'code') { act.join({}); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && (ui.open || ui.log || ui.menu || ui.pile || ui.clans || ui.betlist)) { shut(); render(); } if (e.key === 'Escape' && tut) { act.tutend(); render(); } if (e.target.matches && e.target.matches('.rival.can') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act.target(e.target.dataset); render(); } if (e.key === 'Enter' && e.target.id === 'code') { act.join({}); } });
 document.addEventListener('input', e => { if (e.target.id === 'name') mem.set('ge_name', e.target.value.trim() || null); if (e.target.id === 'gr') { ui.num = +e.target.value; $('gv').textContent = ui.num; const b = document.querySelector('[data-act="number"]'); if (b) b.textContent = 'Guess ' + ui.num; } });
-let x0 = null; $('tut').addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true }); $('tut').addEventListener('touchend', e => { if (x0 == null || !tut) return; const d = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(d) < 60) return; if (d < 0 && tut.i < TUT.length - 1) tut.i++; else if (d > 0 && tut.i) tut.i--; else return; render(); });
-if (!mem.get('ge_tut') && !mem.get('ge_room')) tut = { i: 0, n: 0 };
+let x0 = null; $('tut').addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true }); $('tut').addEventListener('touchend', e => { if (x0 == null || !tut) return; const d = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(d) < 60) return; if (d < 0 && tut.i < tutList().length - 1) tut.i++; else if (d > 0 && tut.i) tut.i--; else return; render(); });
+if (!mem.get(pickMode === 'clans' ? 'ge_tut2' : 'ge_tut') && !mem.get('ge_room')) tut = { i: 0, n: 0, mode: pickMode };
 render();

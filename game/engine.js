@@ -44,7 +44,7 @@ function answer(g, pid, ans, id) {
   return null;
 }
 // While others are still choosing, a player may change a secret pick.
-const changeable = (g, pid) => g.asks.find(a => a.who === pid && a.done && (a.type === 'place' || (a.type === 'choose' && a.kind === 'card')));
+const changeable = (g, pid) => g.asks.find(a => a.who === pid && a.done && (a.type === 'place' || a.type === 'bet' || a.type === 'send' || (a.type === 'choose' && a.kind === 'card')));
 function reopen(g, pid) { const a = changeable(g, pid); if (!a) return false; a.done = false; a.prev = g.got[pid]; delete g.got[pid]; return true; }
 const pause = ms => ({ pause: ms });
 const say = (g, text, kind) => { g.feed.push({ n: ++g.seq, text, kind: kind || '' }); };
@@ -350,4 +350,4 @@ function* attack(g, p, q, ids) {
   yield* refill(g, g.players.filter(x => x !== p));
 }
 
-module.exports = { reopen, changeable, cfg, RAT, MYST, isRat, newGame, answer, resume, askFor, byId, menu, need, targets, fighters, canDefend, whyNot, sideFor, most, least, ratsIn, up, say };
+module.exports = { advance, pause, choose, number, yesNo, shuffle, cheeses, list, COUNT, reopen, changeable, cfg, RAT, MYST, isRat, newGame, answer, resume, askFor, byId, menu, need, targets, fighters, canDefend, whyNot, sideFor, most, least, ratsIn, up, say };

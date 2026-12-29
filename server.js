@@ -3,6 +3,8 @@
 const express = require('express'), http = require('http'), path = require('path'), crypto = require('crypto');
 const { Server } = require('socket.io');
 const E = require('./game/engine'), B = require('./game/bots'), cfg = E.cfg;
+const MODES = { classic: { E, B, cfg }, clans: { E: require('./game/clans/engine'), B: require('./game/clans/bots'), cfg: require('./game/clans/config'), V: require('./game/clans/view') } };
+const modeOf = room => MODES[room.mode], cleanMode = m => (Object.prototype.hasOwnProperty.call(MODES, m) ? m : 'classic');
 const MOD = { light: 'Searchlight', plus: 'Photo Finish', redo: 'Do-Over', giant: 'Growth Spurt', raid: 'Night Raid', mute: 'Blackout', stakes: 'High Stakes' };
 const VERSION = require('./package.json').version;
 
@@ -10,6 +12,7 @@ const app = express(), server = http.createServer(app), io = new Server(server, 
 app.use('/art', express.static(path.join(__dirname, 'public/art'), { maxAge: '7d' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/cards.js', (q, r) => r.sendFile(path.join(__dirname, 'game', 'cards.js')));
+app.get('/clans-cards.js', (q, r) => r.sendFile(path.join(__dirname, 'game', 'clans', 'cards.js')));
 app.get('/version', (q, r) => r.json({ version: VERSION }));
 app.get('/log/:code', (q, r) => {
   const room = rooms[String(q.params.code).toUpperCase()]; if (!room || !room.game) return r.status(404).json({ error: 'No game at that table' });
@@ -26,7 +29,8 @@ function cleanName(room, n) { n = String(n || '').replace(/[\u0000-\u001f<>&"]/g
 const humans = room => room.seats.filter(s => s.socket), seatOf = (room, id) => room.seats.find(s => s.id === id);
 
 function report(room) {
-  const g = room.game, r = g.rec, fights = r.fights.filter(f => 'won' in f);
+  const g = room.game, r = g.rec, V = modeOf(room).V, fights = r.fights.filter(f => 'won' in f);
+  if (V) return V.report(g, { game: 'Grab ’Em by the Whisker', version: VERSION, table: room.code, finished: g.phase === 'over', minutes: +(((g.ended || Date.now()) - g.started) / 60000).toFixed(1), turns: g.turns });
   return { game: 'Grab ’Em by the Whisker', version: VERSION, table: room.code, finished: g.phase === 'over', minutes: +(((g.ended || Date.now()) - g.started) / 60000).toFixed(1), turns: g.turns, winner: g.winner ? E.byId(g, g.winner).name : null, aheadHalfWay: r.half,
     players: g.players.map(p => ({ name: p.name, bot: p.bot, cheese: p.cheese })), fights: { fought: fights.length, attackerWon: fights.filter(f => f.won).length, gaveUpACheese: r.fights.filter(f => f.result === 'gave up a cheese').length }, armiesEmptied: r.emptied, ratsPlayed: g.phase === 'over' ? r.played : undefined, mysteryCards: r.mystery, cheeseAfterEachTurn: { order: g.players.map(p => p.name), turns: r.cheese }, turnLog: r.turns, fightLog: g.phase === 'over' ? r.fights : r.fights.slice(0, g.fight ? -1 : undefined).map(({ seen, ...f }) => (seen ? { ...f, send: seen[0], defend: seen[1] } : { ...f, send: f.send.length + ' rats' })) };      // until the end, rats that never fought stay secret
 }
@@ -34,7 +38,12 @@ function summary(g) { const r = g.rec, f = r.fights.filter(x => 'won' in x); ret
 
 // ---------- what one player is allowed to see ----------
 function view(room, seat) {
-  const g = room.game, me = E.byId(g, seat.id), ask = E.askFor(g, me.id), f = g.fight, over = g.phase === 'over';
+  const g = room.game, me = E.byId(g, seat.id), ask = E.askFor(g, me.id), f = g.fight, over = g.phase === 'over', V = modeOf(room).V;
+  if (V) {
+    const v = V.view(g, me, ask, { version: VERSION, code: room.code, you: me.id, phase: g.phase, step: g.step, turn: g.turn, turns: g.turns, winner: g.winner, players: g.players.map(p => { const s = seatOf(room, p.id); return { id: p.id, name: p.name, bot: p.bot, online: p.bot || !!(s && s.socket) }; }),
+      left: room.deadline ? Math.max(0, room.deadline - Date.now()) : null, total: room.total || null, waiting: g.asks.filter(a => !a.done && !a.optional).map(a => a.who), change: !ask && !over && !!E.changeable(g, me.id), feedAt: seat.fed || 0, feed: g.feed.slice(seat.fed || 0) });
+    seat.fed = g.feed.length; return v;
+  }
   const v = {
     version: VERSION, code: room.code, you: me.id, phase: g.phase, step: g.step, turn: g.turn, turns: g.turns, deck: g.deck.length, discard: g.discard.map(c => c.k), mods: g.t && !['over', 'setup'].includes(g.phase) ? Object.keys(g.t.mods).filter(k => g.t.mods[k]).map(k => MOD[k]) : [], goal: cfg.winCheese,
     players: g.players.map(p => { const s = seatOf(room, p.id); return { id: p.id, name: p.name, bot: p.bot, online: p.bot || !!(s && s.socket), cheese: p.cheese, hand: p.hand.length, siesta: p.siesta, grudge: p.grudge, army: p.army.map(c => ({ id: c.id, k: c.k })) }; }),
@@ -58,7 +67,7 @@ function view(room, seat) {
   return v;
 }
 const hostOf = room => (room.seats.find(s => !s.bot && s.socket) || {}).id;
-function sendRoom(room) { for (const s of humans(room)) s.socket.emit('room', { code: room.code, you: s.id, host: hostOf(room), started: !!room.game, version: VERSION, players: room.seats.map(x => ({ id: x.id, name: x.name, bot: x.bot, online: x.bot || !!x.socket })), min: cfg.minPlayers, max: cfg.maxPlayers }); }
+function sendRoom(room) { for (const s of humans(room)) s.socket.emit('room', { code: room.code, you: s.id, host: hostOf(room), started: !!room.game, mode: room.mode, version: VERSION, players: room.seats.map(x => ({ id: x.id, name: x.name, bot: x.bot, online: x.bot || !!x.socket })), min: modeOf(room).cfg.minPlayers, max: modeOf(room).cfg.maxPlayers }); }
 function sendState(room) { for (const s of humans(room)) s.socket.emit('state', view(room, s)); }
 
 // ---------- time ----------
@@ -79,23 +88,23 @@ function tick(room, force) {
       if (people.length) {
         const away = people.every(a => !seatOf(room, a.who).socket); let secs = Math.max(...people.map(a => (a.type === 'turn' ? Math.max(cfg.turnFloor, g.t.left) : a.secs))); if (away) secs = Math.min(secs, OFFLINE_SECONDS);
         room.total = people[0].type === 'turn' ? cfg.turnSeconds * 1000 : secs * 1000; room.deadline = Date.now() + wait(secs * 1000); if (people[0].type === 'turn') room.turnFrom = Date.now();
-        later(room, secs * 1000 + 400, () => { useClock(room); for (const a of people) if (!a.done) auto(g, a, true); tick(room); });
+        later(room, secs * 1000 + 400, () => { useClock(room); for (const a of people) if (!a.done) auto(room, a, true); tick(room); });
       }
-      g.asks.forEach((a, i) => { if (!a.done && !a.optional && E.byId(g, a.who).bot) later(room, ({ turn: 1300, roll: 700, defend: 2200, lineup: 1500, place: 900 }[a.type] || 1200) + Math.random() * 700 + i * 60, () => { auto(g, a); tick(room); }); });
+      g.asks.forEach((a, i) => { if (!a.done && !a.optional && E.byId(g, a.who).bot) later(room, ({ turn: 1300, roll: 700, defend: 2200, send: 2000, bet: 1500, lineup: 1500, place: 900 }[a.type] || 1200) + Math.random() * 700 + i * 60, () => { auto(room, a); tick(room); }); });
     }
   }
   sendState(room);
 }
-function auto(g, a, simple) {            // a computer player's answer, also used when somebody runs out of time
-  const p = E.byId(g, a.who), err = E.answer(g, p.id, B.answer(g, p, a, simple), a.id);
-  if (err) { console.error('bot', a.type, a.why, err); for (const x of [{ do: 'draw' }, { do: 'stop' }, [], a.opts && a.opts.slice(0, a.min).map(o => o.id)]) if (!E.answer(g, p.id, x, a.id)) break; }
+function auto(room, a, simple) {         // a computer player's answer, also used when somebody runs out of time
+  const g = room.game, p = E.byId(g, a.who), err = E.answer(g, p.id, modeOf(room).B.answer(g, p, a, simple), a.id);
+  if (err) { console.error('bot', a.type, a.why, err); for (const x of [{ do: 'draw' }, { do: 'stop' }, [], -1, a.able && a.able.slice(0, 1), a.opts && a.opts.slice(0, a.min).map(o => o.id)]) if (!E.answer(g, p.id, x, a.id)) break; }
   if (simple && !err) E.say(g, p.name + ' ran out of time.', 'time');
 }
 
 // ---------- rooms ----------
 function addSeat(room, data, socket, bot) { const s = { id: 's' + crypto.randomBytes(4).toString('hex'), name: cleanName(room, data.name), token: bot ? null : String(data.token || '').slice(0, 64), bot: !!bot, socket: socket || null }; room.seats.push(s); return s; }
 function addBot(room) { const free = BOT_NAMES.filter(n => !room.seats.some(s => s.name === n)); addSeat(room, { name: free[crypto.randomInt(free.length)] }, null, true); }
-function start(room) { for (const s of room.seats) s.fed = 0; room.game = E.newGame(room.seats); room.step = null; sendRoom(room); tick(room); }
+function start(room) { for (const s of room.seats) s.fed = 0; room.game = modeOf(room).E.newGame(room.seats); room.step = null; sendRoom(room); tick(room); }
 function backToLobby(room) { clear(room); room.step = null; room.game = null; room.seats = room.seats.filter(s => s.bot && !s.token || s.socket); if (!humans(room).length) delete rooms[room.code]; else sendRoom(room); }
 
 io.on('connection', socket => {
@@ -110,18 +119,19 @@ io.on('connection', socket => {
   const on = (name, fn) => socket.on(name, d => { try { fn(d && typeof d === 'object' ? d : {}); } catch (e) { console.error(name, e); fail('Something went wrong. Try that again.'); } });
   const find = d => rooms[String(d.code || '').toUpperCase().trim()], mine = (r, d) => r && d.token && r.seats.find(s => s.token === String(d.token).slice(0, 64));
 
-  const create = d => { const r = { code: newCode(), seats: [], game: null, timers: [] }; rooms[r.code] = r; attach(r, addSeat(r, d, socket)); };
+  const create = d => { const r = { code: newCode(), mode: cleanMode(d.mode), seats: [], game: null, timers: [] }; rooms[r.code] = r; attach(r, addSeat(r, d, socket)); };
   on('create', d => { if (room) return; create(d); sendRoom(room); });
   on('solo', d => { if (room) return; create(d); for (let i = 0; i < 3; i++) addBot(room); start(room); });
   on('join', d => {
     if (room) return; const r = find(d); if (!r) return fail('No table with that code. Check it and try again.');
     const old = mine(r, d); if (old) return back(r, old);
-    if (r.game) return fail('That game has already started.'); if (r.seats.length >= cfg.maxPlayers) return fail('That table is full.');
+    if (r.game) return fail('That game has already started.'); if (r.seats.length >= modeOf(r).cfg.maxPlayers) return fail('That table is full.');
     attach(r, addSeat(r, d, socket)); sendRoom(r);
   });
   on('rejoin', d => { if (room) return; const r = find(d), s = mine(r, d); if (!s) return socket.emit('rejoinFail'); back(r, s); });
-  on('addBot', () => { if (room && !room.game && room.seats.length < cfg.maxPlayers) { addBot(room); sendRoom(room); } });
+  on('addBot', () => { if (room && !room.game && room.seats.length < modeOf(room).cfg.maxPlayers) { addBot(room); sendRoom(room); } });
   on('removeBot', d => { if (room && !room.game) { room.seats = room.seats.filter(s => !(s.bot && s.id === d.id)); sendRoom(room); } });
+  on('mode', d => { if (!room || room.game) return; const m = cleanMode(d.mode); if (room.seats.length > MODES[m].cfg.maxPlayers) return fail('That game is for ' + MODES[m].cfg.maxPlayers + ' players at most.'); room.mode = m; sendRoom(room); });
   on('start', () => { if (!room || room.game) return; if (room.seats.length < cfg.minPlayers) return fail('You need at least ' + cfg.minPlayers + ' players. Add a computer player.'); start(room); });
   on('again', () => { if (room && room.game && room.game.phase === 'over') backToLobby(room); });
   on('botify', d => { const s = room && room.game && seatOf(room, d.id); if (!s || s.bot || s.socket) return; s.bot = true; const p = E.byId(room.game, s.id); p.bot = true; E.say(room.game, 'A computer player takes over for ' + p.name + ' until they come back.'); tick(room, true); });
